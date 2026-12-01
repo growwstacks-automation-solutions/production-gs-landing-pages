@@ -67,6 +67,14 @@ growwstacks.com 204, other origins 403, POST without a token 403 `captcha`. The
 very first request failed during the cold start, so the form now retries once
 on a network error (never on an HTTP error).
 
+**Post-push bug (same day):** the first live test showed "Something went wrong"
+and no request reached the function. Cause: Cloudflare serves
+`_shared/site-config.js` with `Cache-Control: max-age=2678400` (31 days), so the
+browser had the new component but an old `SITE` without `leadsApiUrl`. Fix: the
+component now falls back to the hardcoded function URL. **Keep the URL in both
+places.** The reverse case (old cached component) still posts to Make via the
+old code, so keep the Make scenario running until early January 2027.
+
 **Follow-ups:** a real test submission after push, lead notifications, and moving
 the other forms are listed in ROADMAP P0.
 

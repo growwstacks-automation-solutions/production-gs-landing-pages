@@ -557,8 +557,12 @@
        (neon/functions/leads.ts). It verifies the Turnstile token server-side
        and saves the lead in Postgres (public.consultation_leads).
        No Make.com webhook. If saving fails, the visitor sees an error and
-       can retry; they are only redirected once the lead is stored. */
-    var LEADS_API=(typeof SITE!=='undefined'&&SITE.leadsApiUrl)||'';
+       can retry; they are only redirected once the lead is stored.
+       The URL is also hardcoded below on purpose: Cloudflare serves
+       site-config.js with a 31-day browser cache, so returning visitors can
+       have an old SITE object without leadsApiUrl. Keep both in sync. */
+    var LEADS_API=(typeof SITE!=='undefined'&&SITE.leadsApiUrl)||
+      'https://br-quiet-hat-a1jjxeyn-leads.compute.c-1.ap-southeast-1.aws.neon.tech/';
     var BTN_LABEL='Get My Free Automation Audit →';
     var FAIL_MSG='Something went wrong sending your request. Please try again, or email us at '+
       ((typeof SITE!=='undefined'&&SITE.email)||'project@growwstacks.com')+'.';
