@@ -161,7 +161,7 @@ site-wide decision — see ROADMAP.
 
 A single `const SITE = { … }` object is the source of truth for content/config:
 `name`, `tagline`, `domain`, `phone`, `email`, **`formWebhookUrl`** (Make.com),
-`thankYouPage`, `logos.*` (favicon-based partner logos), `stats.*`
+**`leadsApiUrl`** (Neon Function for consult-form leads), `thankYouPage`, `logos.*` (favicon-based partner logos), `stats.*`
 (projects/clients/experts/rating), `addressUS` / `addressIN`, `social.*`, and the
 ticker rows. Pages reference these via `{{SITE.*}}` tokens that page-builder
 replaces at runtime. **Edit content here, not inline in pages.**
@@ -176,7 +176,7 @@ replaces at runtime. **Edit content here, not inline in pages.**
 | `_shared/site-config.js` | The `SITE` config object. |
 | `_shared/webhook-tracker.js` | Form/webhook tracking. |
 | `assets/js/images-helper.js` | Resolves images from `SITE` (`data-image-key`, partner badges, ticker, cases). |
-| `assets/js/index.js` | Homepage-specific JS. |
+| `assets/js/index.js` | Homepage-specific JS. Currently empty: its duplicate consult-form submit handler was removed on 2026-12-01. |
 | `assets/js/hero-orb.js` | Animated the old AI orb. **Now inert on the homepage** (guards on `#gs-orb`, returns early). |
 | `assets/js/schema.js` | JSON-LD structured data. |
 | `analytics-loader.js` | Analytics bootstrap. |
@@ -185,9 +185,22 @@ replaces at runtime. **Edit content here, not inline in pages.**
 
 ## 9. Forms & webhook
 
-The lead form lives in `consult-section.html`. It posts to the Make.com webhook in
-`SITE.formWebhookUrl` and uses a Cloudflare Turnstile captcha. Field `name`
-attributes map to the Make scenario — **changing them breaks lead capture.** Labels,
+The lead form lives in `consult-section.html` and uses a Cloudflare Turnstile
+captcha. It is submitted **only** by that component's own script.
+
+It posts **only** to `SITE.leadsApiUrl`, the Neon Function `leads`
+(`neon/functions/leads.ts`); nothing goes to Make. The browser sends the
+Turnstile token; the function verifies it server-side, validates the fields and
+inserts into Postgres `public.consultation_leads`. The visitor is redirected to
+`/thank-you-lead` only on success. On failure the form shows `#submitError` (or
+`#captchaError`), resets Turnstile and lets them retry. If `leadsApiUrl` is
+empty the form cannot submit. Setup and SQL: [`neon/README.md`](../neon/README.md).
+
+Other forms still post to Make directly: `services/claude-consultation.html`,
+`partners/partner-programme.js` and the WebMCP agent tool in `_shared/webmcp.js`.
+
+Field `name` attributes map to the DB columns and the Make scenario — **changing
+them breaks lead capture.** Labels,
 headings, and the submit button *text* are safe to edit; the `<form>` structure,
 field names, hidden inputs, and webhook are not.
 

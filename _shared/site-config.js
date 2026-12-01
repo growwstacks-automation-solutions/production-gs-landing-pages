@@ -56,6 +56,12 @@ const SITE = {
 
   // ─── Form / Webhook ───────────────────────
   formWebhookUrl: 'https://hook.eu1.make.com/348zga9r5guhanfwrp2ehmd86iwj2vq6',
+  // Neon Function that saves consult-form leads to Postgres (neon/functions/leads.ts).
+  // The consult form posts ONLY here (no Make). Paste the function's invocation_url
+  // after `neon functions deploy leads`. MUST be set before pushing: while empty,
+  // the consult form shows an error and saves nothing.
+  // (formWebhookUrl above is still used by the partner form and webmcp.js.)
+  leadsApiUrl:    'https://br-quiet-hat-a1jjxeyn-leads.compute.c-1.ap-southeast-1.aws.neon.tech/',
   thankYouPage:   '/thank-you/',
 
   // ─── Assets (ImageKit base — for page-specific images only) ───

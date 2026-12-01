@@ -18,6 +18,60 @@ project's memory: each entry should let a future session reconstruct *what* chan
 
 ---
 
+## 2026-12-01 — Consult form → Neon Postgres (via Neon Function)
+**Commit(s):** this change (unpushed) · **Scope:** `_shared/components/consult-section.html`, `_shared/site-config.js`, `assets/js/index.js`, `neon/` (new), `_redirects`, `robots.txt`, `CLAUDE.md`, `docs/ARCHITECTURE.md`
+
+**What:** The shared consult form can now save leads straight into Neon. New
+`neon/` folder: migration `001_create_consultation_leads.sql` (table, indexes,
+`updated_at` trigger, status check, `raw` jsonb) and the Neon Function
+`functions/leads.ts` (origin allowlist + CORS, server-side Turnstile check,
+validation, parameterized INSERT). New config key `SITE.leadsApiUrl` (empty for
+now). The consult form now posts **only** there with the Turnstile token. The
+Make webhook and the Apps Script captcha check are gone from this form. It
+redirects to `/thank-you-lead` only after a successful save; on failure it shows
+a new `#submitError` message (or the captcha error), resets Turnstile and lets
+the visitor retry.
+
+**Why:** The user wants consult leads saved directly in their Neon database and
+explicitly asked to **stop sending them to Make entirely** (no fallback, no
+forwarding).
+
+**Decisions:**
+- Captcha moved server-side. Turnstile tokens are single-use, so the function
+  can't re-verify a token the Apps Script verifier already used. Before, anyone
+  could POST to the webhook and skip the captcha.
+- No Make fallback or forwarding, per the user. Trade-off: if the function is
+  down, the visitor sees an error instead of the lead being silently routed
+  elsewhere, and any Make-driven notifications/CRM steps for consult leads stop.
+- New markup is one `<span id="submitError">` under the button. No field names
+  changed.
+- Removed the duplicate `#consultForm` submit handler in `assets/js/index.js`.
+  On the homepage it posted to Make with **no captcha check** and redirected to
+  `/thank-you/`, racing the component's own handler, which could cancel the Neon
+  request. The file is kept, with only a comment, because 3 pages load it.
+- `/neon/*` is blocked in `_redirects` + `robots.txt` like `/docs/*`.
+- Tested: function bundled with esbuild and run against mocked `pg` (CORS,
+  validation, Turnstile pass/fail with Cloudflare test keys, DB failure); migration
+  + INSERT run twice on PGlite; form submit paths simulated in jsdom.
+
+**Left untouched (on purpose):** Form markup and field names; `SITE.formWebhookUrl`;
+`services/claude-consultation.html`, `partners/partner-programme.js`,
+`_shared/webmcp.js` (still post to Make). Nothing created in Neon yet.
+
+**Go-live (same day):** the user linked `neon/` to project `grok-bot-team-infra`
+(`shy-frost-35451737`, branch `production`), ran the migration and deployed
+`leads`. `SITE.leadsApiUrl` is now
+`https://br-quiet-hat-a1jjxeyn-leads.compute.c-1.ap-southeast-1.aws.neon.tech/`.
+Smoke test of the deployed function: health 200, CORS preflight from
+growwstacks.com 204, other origins 403, POST without a token 403 `captcha`. The
+very first request failed during the cold start, so the form now retries once
+on a network error (never on an HTTP error).
+
+**Follow-ups:** a real test submission after push, lead notifications, and moving
+the other forms are listed in ROADMAP P0.
+
+---
+
 ## 2026-11-10 — D-022 placeholders filled
 **Commit(s):** this change · **Scope:** `partners/index.html`, `partners/partner-programme.css`, `partners/partner-programme.js`
 

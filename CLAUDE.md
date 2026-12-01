@@ -39,8 +39,11 @@ Pages are assembled at runtime from **shared components** injected by
   (e.g. `.gs-hero-ds`, `.gs-creds-ds`) that redefine their own tokens so they never
   collide with `global.css`. See ARCHITECTURE → Design systems.
 - **Do not touch the form or webhook** unless explicitly asked. The consult form
-  posts to a Make.com webhook (`SITE.formWebhookUrl`); changing field `name`s
-  breaks the automation. Copy/labels are fine; structure and field names are not.
+  posts **only** to the Neon Function `leads` (`SITE.leadsApiUrl` → Postgres table
+  `consultation_leads`, source in [`neon/`](neon/README.md)), with no Make. Other
+  forms (partners, claude-consultation, webmcp) still use the Make webhook
+  `SITE.formWebhookUrl`. Changing field `name`s breaks lead capture. Copy/labels
+  are fine; structure and field names are not.
 - **No build step.** What's in the repo is what ships. `{{SITE.*}}` tokens are
   substituted at runtime by page-builder from `_shared/site-config.js`.
 - **Deploy = push to `main`.** Cloudflare Pages rebuilds automatically; there is no

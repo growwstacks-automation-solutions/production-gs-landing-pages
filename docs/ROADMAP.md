@@ -1,6 +1,6 @@
 # Roadmap — GrowwStacks Landing Pages
 
-_Last updated: 2026-09-11_
+_Last updated: 2026-12-01_
 
 Current state of the site and the prioritized list of what's next. Update this every
 session: move finished items into [`DEVELOPMENT_LOG.md`](DEVELOPMENT_LOG.md) and
@@ -18,8 +18,11 @@ re-rank what remains.
 - **Everything else** (what-we-do, process, stats, cases, industries, testimonials,
   footer, all blog/landing pages) — still on the **original** design system in
   `global.css`. Unchanged.
-- **Lead form / Make.com webhook** — untouched and working (WebMCP attrs added are
-  additive only; no field names changed).
+- **Lead form → Neon (Make removed)** — code ready, unpushed (2026-12-01). The consult
+  form posts **only** to the Neon Function `leads`. Neon project
+  `grok-bot-team-infra` (`shy-frost-35451737`), branch `production`, table
+  `public.consultation_leads`. Function deployed and smoke-tested (2026-12-01);
+  `SITE.leadsApiUrl` is set. Pending: push + one real test submission.
 - **Floating widgets** (projects ticker + chat) — ✅ now load on page-load, not on
   scroll-to-footer. Unpushed.
 - **Structured data (JSON-LD)** - ✅ repaired site-wide on 2026-09-11: 2,132 files fixed,
@@ -36,6 +39,16 @@ refined system; the rest uses the original. This is intentional and stable.
 ## Next actions (prioritized)
 
 ### P0 — In flight (this session, unpushed)
+- [ ] **Neon leads go-live**: ✅ migration run, ✅ function deployed with
+      `TURNSTILE_SECRET_KEY` + `ALLOWED_ORIGINS`, ✅ `SITE.leadsApiUrl` set →
+      push to `main` → submit one real lead on growwstacks.com → confirm the row
+      in `consultation_leads`.
+- [ ] **Lead notifications.** Make no longer receives consult leads, so any
+      emails / CRM / Slack steps in that scenario stop. If needed, add a
+      notification step in `neon/functions/leads.ts` after the INSERT.
+- [ ] **Move the other lead forms to Neon** (optional): `services/claude-consultation.html`
+      (different fields, no captcha), `partners/partner-programme.js`, and the
+      WebMCP agent tool (`_shared/webmcp.js`, which can't solve a captcha, so it needs another auth).
 - [ ] **Structured data - Search Console "Validate Fix".** Once the JSON-LD repair is
       deployed, open both issues ("Missing '}' or object member name" and "Missing
       ',' or '}'") in GSC and click **Validate Fix**. All 11 originally-flagged URLs

@@ -100,6 +100,7 @@
           <button type="submit" class="form-submit" id="submitBtn">
             Get My Free Automation Audit →
           </button>
+          <span class="form-error" id="submitError" role="alert"></span>
           <p class="form-note">🔒 Your information is secure. We never share your data.</p>
         </form>
       </div>
@@ -551,7 +552,20 @@
     nameIn.addEventListener('input',function(){clearErr('nameError');setErr(this,false);});
     serviceIn.addEventListener('change',function(){clearErr('serviceError');setErr(this,false);});
 
-    /* ── Submit ── */
+    /* ── Submit ──
+       Leads go ONLY to the Neon Function at SITE.leadsApiUrl
+       (neon/functions/leads.ts). It verifies the Turnstile token server-side
+       and saves the lead in Postgres (public.consultation_leads).
+       No Make.com webhook. If saving fails, the visitor sees an error and
+       can retry; they are only redirected once the lead is stored. */
+    var LEADS_API=(typeof SITE!=='undefined'&&SITE.leadsApiUrl)||'';
+    var BTN_LABEL='Get My Free Automation Audit →';
+    var FAIL_MSG='Something went wrong sending your request. Please try again, or email us at '+
+      ((typeof SITE!=='undefined'&&SITE.email)||'project@growwstacks.com')+'.';
+
+    function resetBtn(){btn.textContent=BTN_LABEL;btn.disabled=false;}
+    function resetCaptcha(){try{if(typeof turnstile!=='undefined')turnstile.reset();}catch(err){}}
+
     if(form&&!form.__attached){
       form.__attached=true;
       form.addEventListener('submit', async function(e){
@@ -560,46 +574,23 @@
         // Hard gate — should not be reachable if button is disabled, but belt-and-suspenders
         if(!allFieldsValid()) return;
 
-        // ✅ CAPTCHA CHECK
+        // ✅ CAPTCHA PRESENT?
         var captchaToken = '';
         try { captchaToken = (typeof turnstile !== 'undefined') ? turnstile.getResponse() : ''; } catch(err){}
         if (!captchaToken) {
           showErr('captchaError','Please verify you are human');
           return;
         }
+        clearErr('captchaError');
+        clearErr('submitError');
 
-        btn.textContent='Verifying...';
-        btn.disabled=true;
-
-        try {
-          const formData = new URLSearchParams();
-          formData.append("token", captchaToken);
-
-          const verifyRes = await fetch("https://script.google.com/macros/s/AKfycbxaCgJa3Swn_khuefJdS83fMii6xKWgzU_L5ssI95WZ9aiqniqB0fIY20fB3gerdS8K/exec", {
-            method: "POST",
-            body: formData
-          });
-
-          const verifyText = await verifyRes.text();
-          const verifyData = JSON.parse(verifyText);
-
-          if (!verifyData.success) {
-            showErr('captchaError','Captcha verification failed. Try again.');
-            btn.textContent='Get My Free Automation Audit →';
-            btn.disabled=false;
-            try { if(typeof turnstile!=='undefined') turnstile.reset(); } catch(err){}
-            return;
-          }
-
-        } catch(err){
-          console.log('Captcha verify error:', err);
-          showErr('captchaError','Captcha check failed. Please try again.');
-          btn.textContent='Get My Free Automation Audit →';
-          btn.disabled=false;
+        if(!LEADS_API){
+          console.error('Consult form: SITE.leadsApiUrl is not set in _shared/site-config.js');
+          showErr('submitError',FAIL_MSG);
           return;
         }
 
-        // ✅ CONTINUE IF CAPTCHA SUCCESS
+        btn.disabled=true;
         btn.textContent='Sending...';
 
         document.getElementById('pageUrl').value=window.location.href;
@@ -612,18 +603,40 @@
         data.country=sel.n;
         data.country_iso=sel.i;
         data.type="consultation";
+        data.referrer=document.referrer||'';
 
-        try{
-          await fetch('https://hook.eu1.make.com/348zga9r5guhanfwrp2ehmd86iwj2vq6',{
-            method:'POST',
-            headers:{'Content-Type':'application/json'},
-            body:JSON.stringify(data)
-          });
-        }catch(err){
-          console.log('Webhook error:',err);
+        data.turnstile_token=captchaToken;
+
+        var res=null,out=null,payload=JSON.stringify(data);
+        // Two attempts: a cold-starting function can drop the very first
+        // connection. Only a network failure is retried, never an HTTP error.
+        for(var attempt=0;attempt<2&&!res;attempt++){
+          try{
+            res=await fetch(LEADS_API,{
+              method:'POST',
+              headers:{'Content-Type':'application/json'},
+              body:payload
+            });
+          }catch(err){
+            console.log('Leads API error (attempt '+(attempt+1)+'):',err);
+            if(attempt===0) await new Promise(function(r){setTimeout(r,1500);});
+          }
+        }
+        if(res){try{out=await res.json();}catch(err){}}
+
+        if(res&&res.ok){
+          window.location.href='/thank-you-lead';
+          return;
         }
 
-        window.location.href='/thank-you-lead';
+        // Not saved. The Turnstile token is single-use, so always get a fresh one.
+        resetBtn();resetCaptcha();
+        if(out&&out.error==='captcha'){
+          showErr('captchaError','Captcha verification failed. Please try again.');
+        }else{
+          console.log('Leads API failed:',res&&res.status,out);
+          showErr('submitError',FAIL_MSG);
+        }
       });
     }
   })();
