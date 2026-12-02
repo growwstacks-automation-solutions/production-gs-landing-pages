@@ -206,6 +206,10 @@ input.bad{border-color:var(--red);background:#fdf0ee}
                 <input id="phone" name="phone" type="number" inputmode="numeric" autocomplete="tel" placeholder="98765 43210" required>
                 <div class="err" id="err-phone"></div>
               </div>
+              <!-- Spam trap: hidden from people, bots fill it. Leave empty. -->
+              <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">
+                <label>Leave this field empty <input type="text" name="hp_website" id="hp_website" tabindex="-1" autocomplete="off"></label>
+              </div>
               <button class="btn" id="submitBtn" type="submit">Confirm my seat &rarr;</button>
             </form>
 
@@ -246,10 +250,14 @@ input.bad{border-color:var(--red);background:#fdf0ee}
 <script>
 (function(){
   // ---------------------------------------------------------------------------
-  // WEBHOOK — paste your endpoint here (n8n / Make / Zapier / your own API).
-  // The form POSTs JSON: {name, email, phone, webinar, source, submitted_at}
+  // Registrations are saved by the Neon Function "leads" (route /webinar →
+  // table webinar_registrations). JSON: {name, email, phone, webinar,
+  // page_url, referrer, utm_*, submitted_at, hp_website}.
+  // URL hardcoded as fallback (site-config.js can be cached); keep in sync.
   // ---------------------------------------------------------------------------
-  var WEBHOOK_URL = "https://hook.eu1.make.com/22v8rvtc6n5mnew993pc9x3y9fvuj32v";
+  var LEADS_BASE = (typeof SITE !== "undefined" && SITE.leadsApiUrl) ||
+    "https://br-quiet-hat-a1jjxeyn-leads.compute.c-1.ap-southeast-1.aws.neon.tech/";
+  var WEBHOOK_URL = LEADS_BASE.replace(/\/+$/, "") + "/webinar";
 
   var WEBINAR = "Master Claude in 3 Hours";
 
@@ -323,21 +331,39 @@ input.bad{border-color:var(--red);background:#fdf0ee}
     btn.disabled = true;
     btn.innerHTML = '<span class="spin"></span>Reserving your seat…';
 
+    var params = new URLSearchParams(location.search);
     var payload = {
       name:  data.name,
       email: data.email,
       phone: data.phone,
       webinar: WEBINAR,
-      source: location.href,
-      submitted_at: new Date().toISOString()
+      page_url: location.href,
+      referrer: document.referrer || "",
+      utm_source: params.get("utm_source") || "",
+      utm_medium: params.get("utm_medium") || "",
+      utm_campaign: params.get("utm_campaign") || "",
+      utm_content: params.get("utm_content") || "",
+      utm_term: params.get("utm_term") || "",
+      submitted_at: new Date().toISOString(),
+      hp_website: document.getElementById("hp_website").value
     };
 
-    try {
-      var res = await fetch(WEBHOOK_URL, {
+    function send(){
+      return fetch(WEBHOOK_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
+    }
+
+    try {
+      var res;
+      try { res = await send(); }
+      catch (netErr) {
+        // A cold-starting function can drop the first connection: retry once.
+        await new Promise(function(r){ setTimeout(r, 1500); });
+        res = await send();
+      }
       if (!res.ok) throw new Error("HTTP " + res.status);
 
       // Success → redirect to the thank-you page, passing the email along

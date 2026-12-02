@@ -479,9 +479,30 @@ showFieldError('clientCompany', 'Please tell us the client\'s company name to re
     };
   }
 
-  function webhookUrl() {
-    if (root.SITE && root.SITE.formWebhookUrl) return root.SITE.formWebhookUrl;
-    return 'https://hook.eu1.make.com/348zga9r5guhanfwrp2ehmd86iwj2vq6';
+  // Applications are saved by the Neon Function "leads" (route /partner →
+  // table partner_applications). It verifies the Turnstile token server-side.
+  // The URL is hardcoded as a fallback because browsers may hold an old cached
+  // site-config.js without leadsApiUrl. Keep it in sync with site-config.js.
+  function leadsUrl(path) {
+    var base = (typeof SITE !== 'undefined' && SITE.leadsApiUrl) ||
+      'https://br-quiet-hat-a1jjxeyn-leads.compute.c-1.ap-southeast-1.aws.neon.tech/';
+    return base.replace(/\/+$/, '') + '/' + path;
+  }
+
+  // POST JSON; one retry on a network failure (a cold-starting function can
+  // drop the first connection). HTTP errors are never retried.
+  function postLead(path, payload) {
+    var body = JSON.stringify(payload);
+    function send() {
+      return fetch(leadsUrl(path), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: body
+      });
+    }
+    return send().catch(function () {
+      return new Promise(function (r) { setTimeout(r, 1500); }).then(send);
+    });
   }
 
   function turnstileToken() {
@@ -489,17 +510,6 @@ showFieldError('clientCompany', 'Please tell us the client\'s company name to re
       if (typeof root.turnstile !== 'undefined') return root.turnstile.getResponse() || '';
     } catch (err) {}
     return '';
-  }
-
-  function verifyCaptcha(token) {
-    var body = new URLSearchParams();
-    body.append('token', token);
-    return fetch('https://script.google.com/macros/s/AKfycbxaCgJa3Swn_khuefJdS83fMii6xKWgzU_L5ssI95WZ9aiqniqB0fIY20fB3gerdS8K/exec', {
-      method: 'POST',
-      body: body
-    }).then(function (res) { return res.text(); }).then(function (text) {
-      return JSON.parse(text);
-    });
   }
 
   function showSuccess(firstName, registered) {
@@ -543,14 +553,10 @@ showFieldError('clientCompany', 'Please tell us the client\'s company name to re
         button.disabled = true;
         button.textContent = 'Sending…';
       }
-      verifyCaptcha(token).then(function (verify) {
-        if (!verify || !verify.success) throw new Error('captcha');
-        return fetch(webhookUrl(), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        }).then(function (res) {
-          if (!res.ok) throw new Error('webhook');
+      postLead('partner', payload).then(function (res) {
+        if (res.ok) return;
+        return res.json().catch(function () { return null; }).then(function (out) {
+          throw new Error(out && out.error === 'captcha' ? 'captcha' : 'save');
         });
       }).then(function () {
         var first = payload.fullName.split(/\s+/)[0];
@@ -713,6 +719,6 @@ showFieldError('clientCompany', 'Please tell us the client\'s company name to re
     renderTiers: renderTiers,
     renderExamples: renderExamples,
     init: init,
-    webhookUrl: webhookUrl
+    leadsUrl: leadsUrl
   };
 })(typeof window !== 'undefined' ? window : globalThis);

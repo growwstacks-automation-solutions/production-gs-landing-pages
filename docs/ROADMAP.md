@@ -18,11 +18,11 @@ re-rank what remains.
 - **Everything else** (what-we-do, process, stats, cases, industries, testimonials,
   footer, all blog/landing pages) — still on the **original** design system in
   `global.css`. Unchanged.
-- **Lead form → Neon (Make removed)** — code ready, unpushed (2026-12-01). The consult
-  form posts **only** to the Neon Function `leads`. Neon project
-  `grok-bot-team-infra` (`shy-frost-35451737`), branch `production`, table
-  `public.consultation_leads`. Function deployed and smoke-tested (2026-12-01);
-  `SITE.leadsApiUrl` is set. Pending: push + one real test submission.
+- **All forms → Neon (Make removed)** — the consult form is ✅ live on Neon (pushed
+  2026-12-01, plus the cached-config fallback fix). The partner, Claude consultation,
+  webinar, masterclass, playbook and CCAF UTM tracker switch is **code-ready, unpushed**.
+  It needs migration 002 + a function redeploy **before** the push (see P0). Neon
+  project `grok-bot-team-infra` (`shy-frost-35451737`), branch `production`.
 - **Floating widgets** (projects ticker + chat) — ✅ now load on page-load, not on
   scroll-to-footer. Unpushed.
 - **Structured data (JSON-LD)** - ✅ repaired site-wide on 2026-09-11: 2,132 files fixed,
@@ -39,16 +39,20 @@ refined system; the rest uses the original. This is intentional and stable.
 ## Next actions (prioritized)
 
 ### P0 — In flight (this session, unpushed)
-- [ ] **Neon leads go-live**: ✅ migration run, ✅ function deployed with
-      `TURNSTILE_SECRET_KEY` + `ALLOWED_ORIGINS`, ✅ `SITE.leadsApiUrl` set →
-      push to `main` → submit one real lead on growwstacks.com → confirm the row
-      in `consultation_leads`.
-- [ ] **Lead notifications.** Make no longer receives consult leads, so any
-      emails / CRM / Slack steps in that scenario stop. If needed, add a
-      notification step in `neon/functions/leads.ts` after the INSERT.
-- [ ] **Move the other lead forms to Neon** (optional): `services/claude-consultation.html`
-      (different fields, no captcha), `partners/partner-programme.js`, and the
-      WebMCP agent tool (`_shared/webmcp.js`, which can't solve a captcha, so it needs another auth).
+- [ ] **All-forms go-live, in this order:** (1) run `neon/migrations/002_create_form_tables.sql`
+      in the SQL Editor; (2) `neon functions deploy leads --src functions/leads.ts`
+      (env vars carry over); (3) check GET on the function lists 8 paths; (4) push;
+      (5) submit one test on each form and check each table.
+      ⚠️ Pushing before step 2 sends the new paths to the old function, which treats
+      every path as the consult form.
+- [ ] **Turn off the Make scenarios** for webinar (`22v8…`), masterclass (`7knu…`),
+      playbook (`lrvg…`) and CCAF (`62afw…`) after the push. Keep the consult/partner
+      scenario (`348zga…`) until early January 2027 (31-day `.js` cache; the WebMCP tool uses it).
+- [ ] **Lead notifications / follow-ups.** Make no longer receives any form. The
+      webinar joining-link email, masterclass follow-up, playbook CRM steps etc. stop
+      unless rebuilt. Add steps in `neon/functions/leads.ts` after the INSERT if needed.
+- [ ] **Masterclass payments:** set `masterclass_registrations.status = 'paid'` from
+      Razorpay (webhook → function), or by hand.
 - [ ] **Structured data - Search Console "Validate Fix".** Once the JSON-LD repair is
       deployed, open both issues ("Missing '}' or object member name" and "Missing
       ',' or '}'") in GSC and click **Validate Fix**. All 11 originally-flagged URLs

@@ -183,26 +183,43 @@ replaces at runtime. **Edit content here, not inline in pages.**
 
 ---
 
-## 9. Forms & webhook
+## 9. Forms → Neon
 
-The lead form lives in `consult-section.html` and uses a Cloudflare Turnstile
-captcha. It is submitted **only** by that component's own script.
+Every form posts to **one Neon Function, `leads`** (`neon/functions/leads.ts`),
+and each form has its own Postgres table. Nothing goes to Make any more.
 
-It posts **only** to `SITE.leadsApiUrl`, the Neon Function `leads`
-(`neon/functions/leads.ts`); nothing goes to Make. The browser sends the
-Turnstile token; the function verifies it server-side, validates the fields and
-inserts into Postgres `public.consultation_leads`. The visitor is redirected to
-`/thank-you-lead` only on success. On failure the form shows `#submitError` (or
-`#captchaError`), resets Turnstile and lets them retry. If `leadsApiUrl` is
-empty the form cannot submit. Setup and SQL: [`neon/README.md`](../neon/README.md).
+| Form | Where | Path → table |
+|---|---|---|
+| Consult form | `_shared/components/consult-section.html` (~12.7k pages) | `/` → `consultation_leads` |
+| Partner application | `partners/partner-programme.js` (loaded as `?v=2`) | `/partner` → `partner_applications` |
+| Claude consultation | `services/claude-consultation.html` | `/claude-consultation` → `claude_consultation_leads` |
+| Webinar | `hfhhgh_webinar.html` | `/webinar` → `webinar_registrations` |
+| Masterclass | `masterclass/index.html` | `/masterclass` → `masterclass_registrations` |
+| Sales playbook | `sales-playbook/index.html` | `/playbook` → `playbook_downloads` |
+| CCAF UTM tracker (page load, not a form) | `jdjdfjdhf_ccaf/index.html` | `/utm-visit` → `utm_visits` |
 
-Other forms still post to Make directly: `services/claude-consultation.html`,
-`partners/partner-programme.js` and the WebMCP agent tool in `_shared/webmcp.js`.
+- **Spam:** the consult and partner forms use Cloudflare Turnstile, verified
+  **server-side** by the function (no more Apps Script verifier). The others
+  carry a hidden honeypot field `hp_website` and are rate-limited per IP.
+- **Function URL:** `SITE.leadsApiUrl`, **also hardcoded as a fallback in every
+  form** because Cloudflare serves `.js` files (incl. `site-config.js`) with a
+  31-day browser cache. HTML pages are `max-age=0`, so inline page scripts update
+  immediately. External form scripts need a `?v=` bump in their `<script src>`
+  when changed. If the URL changes, replace `br-quiet-hat-a1jjxeyn` everywhere.
+- **Failure handling:** each form shows its own error and lets the visitor retry.
+  Forms that wait for the save retry once on a network error (cold start). The
+  playbook and UTM tracker fire-and-forget with `keepalive` + `text/plain` (no
+  CORS preflight).
+- The consult form is submitted **only** by its component script (the old
+  duplicate handler in `assets/js/index.js` was removed).
+- Still on Make: only the inactive WebMCP agent tool (`_shared/webmcp.js`, via
+  `SITE.formWebhookUrl`), which can't solve a captcha.
 
-Field `name` attributes map to the DB columns and the Make scenario — **changing
-them breaks lead capture.** Labels,
-headings, and the submit button *text* are safe to edit; the `<form>` structure,
-field names, hidden inputs, and webhook are not.
+Setup, SQL and how to add a form: [`neon/README.md`](../neon/README.md).
+
+Field `name` attributes and payload keys map to the DB columns — **changing
+them breaks lead capture** (the function's `build()` for that form must change
+too). Labels, headings and button *text* are safe to edit.
 
 ---
 

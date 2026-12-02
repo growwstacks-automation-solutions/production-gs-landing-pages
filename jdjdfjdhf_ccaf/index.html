@@ -516,7 +516,11 @@
 
 <script>
 (function () {
-  var WEBHOOK_URL = "https://hook.eu1.make.com/62afw6c8tnek7ygp87viaxfcpv75kpy1"; // <-- your Make.com webhook
+  // Logged by the Neon Function "leads" (route /utm-visit → table utm_visits).
+  // URL hardcoded as fallback (site-config.js can be cached); keep in sync.
+  var LEADS_BASE = (typeof SITE !== "undefined" && SITE.leadsApiUrl) ||
+    "https://br-quiet-hat-a1jjxeyn-leads.compute.c-1.ap-southeast-1.aws.neon.tech/";
+  var WEBHOOK_URL = LEADS_BASE.replace(/\/+$/, "") + "/utm-visit";
 
   var params = new URLSearchParams(window.location.search);
 
@@ -537,9 +541,10 @@
     timestamp:    new Date().toISOString()
   };
 
+  // text/plain = CORS "simple request" (no preflight), so keepalive works.
   fetch(WEBHOOK_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "text/plain;charset=UTF-8" },
     body: JSON.stringify(payload),
     keepalive: true
   }).catch(function () { /* fail silently */ });

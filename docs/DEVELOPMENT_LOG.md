@@ -18,6 +18,47 @@ project's memory: each entry should let a future session reconstruct *what* chan
 
 ---
 
+## 2026-12-01 — All website forms → Neon (one table per form)
+**Commit(s):** this change (unpushed) · **Scope:** `neon/functions/leads.ts`, `neon/migrations/002_create_form_tables.sql`, `neon/README.md`, `partners/partner-programme.js`, `partners/index.html`, `services/claude-consultation.html`, `hfhhgh_webinar.html`, `masterclass/index.html`, `sales-playbook/index.html`, `jdjdfjdhf_ccaf/index.html`, `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`
+
+**What:** Every remaining form now saves to its own Neon table through the same
+`leads` function, routed by URL path: `/partner` → `partner_applications`,
+`/claude-consultation` → `claude_consultation_leads`, `/webinar` →
+`webinar_registrations`, `/masterclass` → `masterclass_registrations`,
+`/playbook` → `playbook_downloads`, `/utm-visit` → `utm_visits` (the CCAF page-load
+UTM tracker). `/` stays the consult form. All Make webhooks and the Apps Script
+captcha verifier are removed from these pages. Forms now also send `page_url`,
+`referrer` and UTM params where they didn't before.
+
+**Why:** The user wants every form stored in Neon, one table per unique form,
+with Make removed entirely (explicit choice), invisible spam protection, and the
+CCAF UTM tracker logged too.
+
+**Decisions:**
+- One function with a `FORMS` route table (table, protection, `build()`) instead
+  of one function per form: one URL, one deploy, shared CORS/captcha/insert code.
+  Column names come only from code; values are parameterized.
+- Partner keeps Turnstile, now verified server-side. The four no-captcha forms
+  get a hidden `hp_website` honeypot (filled → fake 201, nothing saved) plus a
+  per-IP limit of 5 per 10 min, counted from the table itself. UTM tracker: 30 per 10 min.
+- Playbook + UTM tracker are fire-and-forget with `keepalive`, so they send
+  `text/plain` (CORS simple request, no preflight); the function parses JSON
+  regardless of Content-Type.
+- Function URL hardcoded as a fallback in every form; `partner-programme.js`
+  loaded as `?v=2` to beat the 31-day `.js` cache. HTML pages are `max-age=0`.
+- Playbook `<link rel=preconnect>` now points at the Neon host instead of Make.
+- Tested: function against PGlite with both migrations (every route, captcha
+  pass/fail, honeypot, validation, 404, rate limit 5→429); each real page loaded in
+  jsdom, submitted, payload/path/content-type/navigation checked.
+
+**Left untouched (on purpose):** `_shared/webmcp.js` (inactive agent tool, still
+Make via `SITE.formWebhookUrl`); form layouts and visible copy.
+
+**Follow-ups:** go-live order (migration → redeploy → push), turning off the Make
+scenarios, rebuilding any follow-up emails, masterclass payment status → ROADMAP P0.
+
+---
+
 ## 2026-12-01 — Consult form → Neon Postgres (via Neon Function)
 **Commit(s):** this change (unpushed) · **Scope:** `_shared/components/consult-section.html`, `_shared/site-config.js`, `assets/js/index.js`, `neon/` (new), `_redirects`, `robots.txt`, `CLAUDE.md`, `docs/ARCHITECTURE.md`
 

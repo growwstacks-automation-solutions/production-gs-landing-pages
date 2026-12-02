@@ -316,6 +316,10 @@
                             >Enter a valid 10-digit phone number.</span
                           >
                         </div>
+                        <!-- Spam trap: hidden from people, bots fill it. Leave empty. -->
+                        <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">
+                          <label>Leave this field empty <input type="text" name="hp_website" id="hp_website" tabindex="-1" autocomplete="off" /></label>
+                        </div>
                         <div class="submit-button-wrapper">
                           <button type="submit" class="btn-submit">
                             Submit
@@ -967,7 +971,12 @@
         const emailError = document.getElementById("emailError");
         const phoneError = document.getElementById("errormessage");
 
-        const WEBHOOK_URL = "https://hook.eu1.make.com/7knuexrqgcnusnwq7s1qu2l1ibsxmsft"; // 🔥 PUT YOUR REAL URL
+        // Saved by the Neon Function "leads" (route /masterclass → table
+        // masterclass_registrations). URL hardcoded as fallback because
+        // site-config.js (loaded later on this page) can be cached; keep in sync.
+        const LEADS_BASE = "https://br-quiet-hat-a1jjxeyn-leads.compute.c-1.ap-southeast-1.aws.neon.tech/";
+        const leadsUrl = () =>
+          ((typeof SITE !== "undefined" && SITE.leadsApiUrl) || LEADS_BASE).replace(/\/+$/, "") + "/masterclass";
 
         function isValidEmail(email) {
           return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
@@ -1009,22 +1018,41 @@
 
           loader.style.display = "flex";
 
+          const params = new URLSearchParams(window.location.search);
           const payload = {
             name: nameInput.value.trim(),
             email: emailInput.value.trim(),
             phone: phoneInput.value.trim(),
             source: "Automation Masterclass Landing Page",
             createdAt: new Date().toISOString(),
+            page_url: window.location.href,
+            referrer: document.referrer || "",
+            utm_source: params.get("utm_source") || "",
+            utm_medium: params.get("utm_medium") || "",
+            utm_campaign: params.get("utm_campaign") || "",
+            utm_content: params.get("utm_content") || "",
+            utm_term: params.get("utm_term") || "",
+            hp_website: document.getElementById("hp_website").value,
           };
 
-          try {
-            const res = await fetch(WEBHOOK_URL, {
+          const send = () =>
+            fetch(leadsUrl(), {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
               },
               body: JSON.stringify(payload),
             });
+
+          try {
+            let res;
+            try {
+              res = await send();
+            } catch (netErr) {
+              // A cold-starting function can drop the first connection: retry once.
+              await new Promise((r) => setTimeout(r, 1500));
+              res = await send();
+            }
 
             if (!res.ok) throw new Error("Failed");
 

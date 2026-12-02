@@ -29,7 +29,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://ik.imagekit.io">
-<link rel="preconnect" href="https://hook.eu1.make.com">
+<link rel="preconnect" href="https://br-quiet-hat-a1jjxeyn-leads.compute.c-1.ap-southeast-1.aws.neon.tech" crossorigin>
 
 <!-- LCP image preload -->
 <link rel="preload" as="image" href="https://ik.imagekit.io/r2zdlyze2o/GS-Website/Sales%20Playbook.png?updatedAt=1777307392903" fetchpriority="high">
@@ -458,6 +458,11 @@ button { font-family:inherit; cursor:pointer; border:none; }
                 <div class="pb-error-msg">Please enter a valid phone number</div>
               </div>
 
+              <!-- Spam trap: hidden from people, bots fill it. Leave empty. -->
+              <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">
+                <label>Leave this field empty <input type="text" name="hp_website" id="pb-hp" tabindex="-1" autocomplete="off"></label>
+              </div>
+
               <button type="submit" class="pb-submit" id="pb-submit">
                 <span id="pb-submit-text">Download my copy</span>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" id="pb-submit-icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -521,7 +526,13 @@ button { font-family:inherit; cursor:pointer; border:none; }
 (function() {
   'use strict';
 
-  const WEBHOOK_URL = "https://hook.eu1.make.com/lrvgxurs6y7hd13ivykqfgr8pg67kef5";
+  // Saved by the Neon Function "leads" (route /playbook → table
+  // playbook_downloads). URL hardcoded as fallback (site-config.js loads later
+  // and can be cached); keep in sync with SITE.leadsApiUrl.
+  const LEADS_BASE  = "https://br-quiet-hat-a1jjxeyn-leads.compute.c-1.ap-southeast-1.aws.neon.tech/";
+  function leadsUrl() {
+    return ((typeof SITE !== 'undefined' && SITE.leadsApiUrl) || LEADS_BASE).replace(/\/+$/, '') + '/playbook';
+  }
   const PDF_URL     = "https://ik.imagekit.io/r2zdlyze2o/GS-Website/Growwstacks-Sales-Automation-Playbook.pdf";
   const PDF_FILE    = "Growwstacks-Sales-Automation-Playbook.pdf";
 
@@ -576,10 +587,13 @@ button { font-family:inherit; cursor:pointer; border:none; }
   });
 
   // ── Webhook fire (background, non-blocking) ─
+  // text/plain keeps this a CORS "simple request" (no preflight), which
+  // keepalive needs so it still completes if the visitor leaves the page.
+  // The function parses the body as JSON regardless of Content-Type.
   function fireWebhook(payload) {
-    return fetch(WEBHOOK_URL, {
+    return fetch(leadsUrl(), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify(payload),
       keepalive: true
     });
@@ -621,6 +635,7 @@ button { font-family:inherit; cursor:pointer; border:none; }
       source:    'playbook-page',
       page_url:  window.location.href,
       referrer:  document.referrer || 'direct',
+      hp_website: document.getElementById('pb-hp').value,
       timestamp: new Date().toISOString()
     };
     Object.assign(payload, getUTMs());
