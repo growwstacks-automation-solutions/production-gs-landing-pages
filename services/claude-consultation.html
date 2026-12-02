@@ -238,6 +238,27 @@
     border-color: var(--accent);
     box-shadow: 0 0 0 3px rgba(255,138,76,0.14);
   }
+  /* Validation */
+  .field-error{
+    display: none;
+    margin: 6px 0 0;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #ff8f7a;
+  }
+  .field.has-error .field-error{ display: block; }
+  .field.has-error input:not(.cc-search),
+  .field.has-error select{
+    border-color: #ff6b57;
+    box-shadow: 0 0 0 3px rgba(255,107,87,0.14);
+  }
+  .form-error-summary{
+    display: none;
+    margin: 4px 0 12px;
+    font-size: 13px;
+    color: #ff8f7a;
+  }
+  .form-error-summary.on{ display: block; }
   .field select{
     appearance: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1L6 6L11 1' stroke='%23c9b8a4' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
@@ -531,15 +552,17 @@
       <h2>Book your free audit</h2>
       <p class="form-sub">A Claude Code architect responds within one business day.</p>
 
-<form id="consult-form">
+<form id="consult-form" novalidate>
           <div class="field">
           <label for="fullname">Full name <span class="req">*</span></label>
-          <input type="text" id="fullname" name="full_name" placeholder="Jordan Reyes" required>
+          <input type="text" id="fullname" name="full_name" placeholder="Jordan Reyes" autocomplete="name" required aria-describedby="err-fullname">
+          <p class="field-error" id="err-fullname" role="alert"></p>
         </div>
 
         <div class="field">
-          <label for="email">Email</label>
-          <input type="email" id="email" name="email" placeholder="jordan@company.com" required>
+          <label for="email">Email <span class="req">*</span></label>
+          <input type="email" id="email" name="email" placeholder="jordan@company.com" autocomplete="email" required aria-describedby="err-email">
+          <p class="field-error" id="err-email" role="alert"></p>
         </div>
 
         <div class="field">
@@ -561,25 +584,30 @@
                 <div class="cc-empty" id="ccEmpty" hidden>No match</div>
               </div>
             </div>
-            <input type="tel" id="phone" name="phone" placeholder="(555) 000-0000" required>
+            <input type="tel" id="phone" name="phone" placeholder="(555) 000-0000" autocomplete="tel-national" required aria-describedby="err-phone">
           </div>
+          <p class="field-error" id="err-phone" role="alert"></p>
         </div>
 
         <div class="field">
-          <label for="company">Company</label>
-          <input type="text" id="company" name="company" placeholder="Company name" required>
+          <label for="company">Company <span class="req">*</span></label>
+          <input type="text" id="company" name="company" placeholder="Company name" autocomplete="organization" required aria-describedby="err-company">
+          <p class="field-error" id="err-company" role="alert"></p>
         </div>
 
         <div class="field">
-          <label for="need">What do you need help with?</label>
-          <select id="need" name="need" required>
+          <label for="need">What do you need help with? <span class="req">*</span></label>
+          <select id="need" name="need" required aria-describedby="err-need">
             <option value="" disabled selected>Select one</option>
             <option value="new-build">New AI/automation build</option>
             <option value="claude-integration">Claude Code integration</option>
             <option value="existing-fix">Fixing an existing implementation</option>
             <option value="not-sure">Not sure yet</option>
           </select>
+          <p class="field-error" id="err-need" role="alert"></p>
         </div>
+
+        <p class="form-error-summary" id="form-error-summary" role="alert"></p>
 
         <!-- Spam trap: hidden from people, bots fill it. Leave empty. -->
         <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">
@@ -767,11 +795,73 @@
 })();
 </script>
 <script>
-  document.getElementById('consult-form').addEventListener('submit', async function(e) {
+  // ── Validation ────────────────────────────────────────────────────────────
+  // Same rules as the Neon function (neon/functions/leads.ts), which rejects
+  // anything that slips past the browser.
+  const CC_FORM = document.getElementById('consult-form');
+  const NAME_RE = /\p{L}.*\p{L}/u;                     // at least 2 letters
+  const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-zA-Z]{2,}$/;
+  const PHONE_CHARS_RE = /^[0-9+\-().\s]+$/;
+
+  const rules = {
+    fullname: (v) => !v ? 'Please enter your full name.'
+      : (v.length < 2 || !NAME_RE.test(v)) ? 'Please enter your real name (at least 2 letters).' : '',
+    email: (v) => !v ? 'Please enter your email.'
+      : !EMAIL_RE.test(v) ? 'Please enter a valid email, e.g. jordan@company.com.' : '',
+    phone: (v) => {
+      if (!v) return 'Please enter your phone number.';
+      const digits = v.replace(/\D/g, '');
+      const cc = document.getElementById('ccValue').value;
+      if (!PHONE_CHARS_RE.test(v)) return 'Phone can only contain digits, spaces and + - ( ).';
+      if (cc === '+1' && digits.length !== 10) return 'US/Canada numbers have 10 digits.';
+      if (digits.length < 6 || digits.length > 14) return 'Please enter a valid phone number.';
+      return '';
+    },
+    company: (v) => !v ? 'Please enter your company name.'
+      : v.length < 2 ? 'Please enter your company name.' : '',
+    need: (v) => !v ? 'Please choose what you need help with.' : '',
+  };
+
+  function setFieldError(id, msg) {
+    const el = document.getElementById(id);
+    const field = el.closest('.field');
+    document.getElementById('err-' + id).textContent = msg;
+    field.classList.toggle('has-error', !!msg);
+    el.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  }
+  function checkField(id) {
+    const msg = rules[id](document.getElementById(id).value.trim());
+    setFieldError(id, msg);
+    return !msg;
+  }
+  function validateAll() {
+    let firstBad = null;
+    Object.keys(rules).forEach((id) => {
+      if (!checkField(id) && !firstBad) firstBad = id;
+    });
+    if (firstBad) document.getElementById(firstBad).focus();
+    return !firstBad;
+  }
+  // Check a field when the visitor leaves it; clear its error as they fix it.
+  Object.keys(rules).forEach((id) => {
+    const el = document.getElementById(id);
+    el.addEventListener('blur', () => { if (el.value.trim()) checkField(id); });
+    el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+      if (el.closest('.field').classList.contains('has-error')) checkField(id);
+    });
+  });
+
+  CC_FORM.addEventListener('submit', async function(e) {
     e.preventDefault();
 
     const form = this;
     const submitBtn = form.querySelector('.submit-btn');
+    const summary = document.getElementById('form-error-summary');
+    summary.classList.remove('on');
+
+    if (form.dataset.sending === '1') return;   // ignore double clicks
+    if (!validateAll()) return;
+    form.dataset.sending = '1';
 
     const params = new URLSearchParams(window.location.search);
     const data = {
@@ -826,10 +916,12 @@
     } catch (err) {
       console.error('Lead save error:', err);
 
+      form.dataset.sending = '';
       submitBtn.disabled = false;
       submitBtn.textContent = 'Book My Free Audit →';
 
-      alert('Something went wrong. Please try again.');
+      summary.textContent = 'Something went wrong sending your request. Please check your details and try again.';
+      summary.classList.add('on');
     }
   });
 </script>

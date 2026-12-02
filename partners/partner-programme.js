@@ -393,11 +393,12 @@
     var aware = document.getElementById('clientAware');
     var consent = document.getElementById('consent');
 
-    if (!name || name.value.trim().length < 2) {
+    // Name needs at least 2 letters (any language), so "J" or "12345" fail.
+    if (!name || name.value.trim().length < 2 || !/\p{L}.*\p{L}/u.test(name.value)) {
       showFieldError('fullName', 'Please add your full name.');
       errors.push('Please add your full name.');
     }
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
+    if (!email || !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-zA-Z]{2,}$/.test(email.value.trim())) {
       showFieldError('email', 'Please add your work email so we can reply.');
       errors.push('Please add your work email so we can reply.');
     }
@@ -536,6 +537,8 @@ showFieldError('clientCompany', 'Please tell us the client\'s company name to re
     form.dataset.bound = '1';
     form.addEventListener('submit', function (event) {
       event.preventDefault();
+      var sendBtn = document.getElementById('pn-submit');
+      if (sendBtn && sendBtn.disabled) return;   // already sending: ignore double clicks / Enter
       if (!validateForm()) return;
       var token = turnstileToken();
       var captchaError = document.getElementById('captcha-error');

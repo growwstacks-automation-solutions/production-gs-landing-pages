@@ -571,10 +571,16 @@ button { font-family:inherit; cursor:pointer; border:none; }
   }
 
   // ── Validation ─────────────────────────────
+  // Same rules as the Neon function, which rejects anything that slips past.
   const validators = {
-    name:  function (v) { return v.length >= 2; },
-    email: function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); },
-    phone: function (v) { return /^[+]?[0-9 \-()]{10,16}$/.test(v.replace(/\s/g,'')); }
+    // at least 2 letters (any language): rejects "J", "12345"
+    name:  function (v) { return v.length >= 2 && /\p{L}.*\p{L}/u.test(v); },
+    email: function (v) { return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-zA-Z]{2,}$/.test(v); },
+    // only phone characters, and 7-15 actual digits (so "----------" fails)
+    phone: function (v) {
+      const digits = v.replace(/\D/g, '');
+      return /^[0-9+\-().\s]+$/.test(v) && digits.length >= 7 && digits.length <= 15;
+    }
   };
   function validateField(input, validator) {
     const valid = validator(input.value.trim());
@@ -602,6 +608,7 @@ button { font-family:inherit; cursor:pointer; border:none; }
   // ── Main submit handler ────────────────────
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    if (submitBtn.disabled) return;   // already submitted: ignore double clicks / Enter
 
     const name  = document.getElementById('pb-name');
     const email = document.getElementById('pb-email');

@@ -302,16 +302,29 @@ input.bad{border-color:var(--red);background:#fdf0ee}
     var email = f.email.value.trim();
     var digits = digitsOf(f.phone.value);
 
-    if (name.length < 2){ setErr("name", "Please enter your name."); ok = false; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){
+    var dialCode = (iti.getSelectedCountryData && iti.getSelectedCountryData().dialCode) || "";
+
+    // Name: at least 2 letters (any language), so "12345" or "J" are rejected.
+    if (!name){ setErr("name", "Please enter your name."); ok = false; }
+    else if (name.length < 2 || !/\p{L}.*\p{L}/u.test(name)){
+      setErr("name", "Please enter your real name (at least 2 letters)."); ok = false;
+    }
+    if (!email){ setErr("email", "Please enter your email address."); ok = false; }
+    else if (!/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-zA-Z]{2,}$/.test(email)){
       setErr("email", "Please enter a valid email address."); ok = false;
     }
 
-    if (digits.length != 10){
-      setErr("phone", "Please enter a valid phone number."); ok = false;
+    // India: 10-digit mobile starting 6-9. Other countries: 6-14 digits.
+    if (!digits){ setErr("phone", "Please enter your phone number."); ok = false; }
+    else if (dialCode === "91" ? !/^[6-9]\d{9}$/.test(digits) : (digits.length < 6 || digits.length > 14)){
+      setErr("phone", dialCode === "91" ? "Please enter a valid 10-digit mobile number." : "Please enter a valid phone number."); ok = false;
     }
 
-    var dialCode = (iti.getSelectedCountryData && iti.getSelectedCountryData().dialCode) || "";
+    if (!ok){
+      var firstBad = ["name","email","phone"].filter(function(k){ return f[k].classList.contains("bad"); })[0];
+      if (firstBad) f[firstBad].focus();
+    }
+
     var fullPhone = digits ? ("+" + dialCode + " " + digits) : "";
 
     return ok ? { name: name, email: email, phone: fullPhone } : null;
@@ -319,6 +332,7 @@ input.bad{border-color:var(--red);background:#fdf0ee}
 
   form.addEventListener("submit", async function(e){
     e.preventDefault();
+    if (btn.disabled) return;   // already sending: ignore double clicks / Enter
     clearMsg();
     var data = validate();
     if (!data) return;
@@ -369,12 +383,11 @@ input.bad{border-color:var(--red);background:#fdf0ee}
       // Success → redirect to the thank-you page, passing the email along
       window.location.href = "./thank-you-webinar.html";
     } catch (err) {
-      showMsg("Couldn't submit right now. Please check your connection and try again.");
+      // Only re-enable on failure. (The old `finally` also re-enabled it right
+      // after a successful save, so a second click could register twice.)
+      showMsg("Couldn't submit right now. Please check your details and connection and try again.");
       btn.disabled = false;
-      btn.innerHTML = "Confirm my seat →";
-    } finally {
-      btn.disabled = false;
-      btn.innerHTML = "Confirm my seat →";
+      btn.innerHTML = "Confirm my seat &rarr;";
     }
   });
 })();

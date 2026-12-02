@@ -206,6 +206,11 @@ and each form has its own Postgres table. Nothing goes to Make any more.
   31-day browser cache. HTML pages are `max-age=0`, so inline page scripts update
   immediately. External form scripts need a `?v=` bump in their `<script src>`
   when changed. If the URL changes, replace `br-quiet-hat-a1jjxeyn` everywhere.
+- **Validation (same everywhere, and enforced again by the function):** name has
+  2+ letters (`\p{L}`); email is `x@domain.tld`; phone uses only `0-9 + - ( ) .`
+  and spaces, with 7–15 digits (masterclass: Indian mobile; webinar: Indian mobile
+  for +91). Required fields must contain more than whitespace. Forms show inline
+  errors, focus the first bad field, and ignore double clicks while sending.
 - **Failure handling:** each form shows its own error and lets the visitor retry.
   Forms that wait for the save retry once on a network error (cold start). The
   playbook and UTM tracker fire-and-forget with `keepalive` + `text/plain` (no

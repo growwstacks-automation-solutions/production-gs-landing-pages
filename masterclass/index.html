@@ -979,18 +979,22 @@
           ((typeof SITE !== "undefined" && SITE.leadsApiUrl) || LEADS_BASE).replace(/\/+$/, "") + "/masterclass";
 
         function isValidEmail(email) {
-          return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+          return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-zA-Z]{2,}$/.test(email);
         }
 
+        // Indian 10-digit mobile number (starts 6-9); this form has no country picker.
         function isValidPhone(phone) {
-          return /^\d{10}$/.test(phone);
+          return /^[6-9]\d{9}$/.test(phone);
         }
 
+        // At least 2 letters (any language), so "J" or "12345" are rejected.
         function validateName() {
           const val = nameInput.value.trim();
-          nameError.style.display = val ? "none" : "block";
-          nameInput.classList.toggle("error", !val);
-          return !!val;
+          const valid = val.length >= 2 && /\p{L}.*\p{L}/u.test(val);
+          nameError.textContent = val ? "Please enter your real name (at least 2 letters)." : "Please enter name.";
+          nameError.style.display = valid ? "none" : "block";
+          nameInput.classList.toggle("error", !valid);
+          return valid;
         }
 
         function validateEmail() {
@@ -1009,13 +1013,22 @@
           return valid;
         }
 
+        let sending = false;
+
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
+          if (sending) return; // ignore double clicks / Enter while saving
 
-          const isValid = validateName() & validateEmail() & validatePhone();
+          // Run all three so every error shows, then focus the first bad field.
+          const okName = validateName();
+          const okEmail = validateEmail();
+          const okPhone = validatePhone();
+          if (!(okName && okEmail && okPhone)) {
+            (!okName ? nameInput : !okEmail ? emailInput : phoneInput).focus();
+            return;
+          }
 
-          if (!isValid) return;
-
+          sending = true;
           loader.style.display = "flex";
 
           const params = new URLSearchParams(window.location.search);
@@ -1066,6 +1079,7 @@
             window.location.href = "https://rzp.io/rzp/open_masterclass";
             // window.location.href = "./thank-you.html";
           } catch (err) {
+            sending = false;
             loader.style.display = "none";
             alert("Something went wrong. Please try again.");
             console.error(err);

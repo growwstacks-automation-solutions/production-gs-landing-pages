@@ -511,27 +511,24 @@
     function setErr(el,v){v?el.classList.add('input-error'):el.classList.remove('input-error');}
 
     function validEmail(v){return /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/.test(v);}
-    function validPhone(v){var d=v.replace(/\D/g,'');return d.length>=7&&d.length<=15;}
+    function validPhone(v){var d=v.replace(/\D/g,'');return /^[0-9+\-().\s]+$/.test(v)&&d.length>=7&&d.length<=15;}
+    // At least 2 letters (any language), so "12345" or "J" aren't accepted as a name.
+    function validName(v){return v.length>=2&&/\p{L}.*\p{L}/u.test(v);}
 
-    function allFieldsValid(){
-      return nameIn.value.trim().length>=2 &&
-             validEmail(emailIn.value.trim()) &&
-             validPhone(phoneIn.value.trim()) &&
-             !!serviceIn.value;
+    // Show an error for every invalid field; returns the first bad input (or null).
+    function showAllErrors(){
+      var first=null;
+      var n=nameIn.value.trim(),em=emailIn.value.trim(),ph=phoneIn.value.trim();
+      if(!validName(n)){showErr('nameError',n?'Please enter your real name (at least 2 letters)':'Please enter your name');setErr(nameIn,true);first=first||nameIn;}
+      if(!validEmail(em)){showErr('emailError',em?'Please enter a valid email address':'Please enter your email');setErr(emailIn,true);first=first||emailIn;}
+      if(!validPhone(ph)){showErr('phoneError',ph?'Please enter a valid phone number (7-15 digits)':'Please enter your phone number');phoneWrap.classList.add('error');first=first||phoneIn;}
+      if(!serviceIn.value){showErr('serviceError','Please choose what you are looking for');setErr(serviceIn,true);first=first||serviceIn;}
+      return first;
     }
 
-    function updateSubmitBtn(){
-      btn.disabled = !allFieldsValid();
-    }
-
-    // Disable on load until fields are valid
-    btn.disabled = true;
-
-    // Re-check on every change
-    nameIn.addEventListener('input', updateSubmitBtn);
-    emailIn.addEventListener('input', updateSubmitBtn);
-    phoneIn.addEventListener('input', updateSubmitBtn);
-    serviceIn.addEventListener('change', updateSubmitBtn);
+    // The button stays clickable: clicking it with missing/invalid fields
+    // shows what's wrong instead of silently doing nothing.
+    btn.disabled = false;
 
     emailIn.addEventListener('blur',function(){
       var v=this.value.trim();
@@ -544,7 +541,8 @@
       else{clearErr('phoneError');phoneWrap.classList.remove('error');}
     });
     nameIn.addEventListener('blur',function(){
-      if(this.value.trim().length<2){showErr('nameError','Please enter your name');setErr(this,true);}
+      var v=this.value.trim();
+      if(v&&!validName(v)){showErr('nameError','Please enter your real name (at least 2 letters)');setErr(this,true);}
       else{clearErr('nameError');setErr(this,false);}
     });
     emailIn.addEventListener('input',function(){clearErr('emailError');setErr(this,false);});
@@ -575,8 +573,11 @@
       form.addEventListener('submit', async function(e){
         e.preventDefault();
 
-        // Hard gate — should not be reachable if button is disabled, but belt-and-suspenders
-        if(!allFieldsValid()) return;
+        if(btn.disabled) return;   // already sending: ignore double clicks / Enter
+
+        // Validate everything; show each problem and focus the first one.
+        var firstBad=showAllErrors();
+        if(firstBad){firstBad.focus();return;}
 
         // ✅ CAPTCHA PRESENT?
         var captchaToken = '';

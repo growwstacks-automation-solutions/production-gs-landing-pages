@@ -114,17 +114,26 @@ function utm(b: Body): Row {
   };
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/;
+// The same rules run in every form's browser code; these are the final guard.
+const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-zA-Z]{2,}$/;
+const TWO_LETTERS_RE = /\p{L}.*\p{L}/u; // any language
+const PHONE_CHARS_RE = /^[0-9+\-().\s]+$/;
 
+/** At least 2 characters including 2 letters: rejects '', '   ', 'J', '12345'. */
 function checkName(v: string | null, field: string, bad: string[]) {
-  if (!v || v.length < 2) bad.push(field);
+  if (!v || v.length < 2 || !TWO_LETTERS_RE.test(v)) bad.push(field);
 }
 function checkEmail(v: string | null, bad: string[]) {
   if (!v || !EMAIL_RE.test(v)) bad.push('email');
 }
+/** Only phone characters, 7-15 actual digits: rejects '----------', 'abc', '12345'. */
 function checkPhone(v: string | null, bad: string[]) {
   const digits = (v ?? '').replace(/\D/g, '');
-  if (digits.length < 7 || digits.length > 15) bad.push('phone');
+  if (!v || !PHONE_CHARS_RE.test(v) || digits.length < 7 || digits.length > 15) bad.push('phone');
+}
+/** Required free-text / select value (str() already turned blank/whitespace into null). */
+function checkRequired(v: string | boolean | null, field: string, bad: string[]) {
+  if (v === null || v === false || v === '') bad.push(field);
 }
 
 function clientIp(req: Request): string | null {
@@ -192,6 +201,7 @@ const consultation: FormDef = {
     checkName(row.name as string | null, 'name', bad);
     checkEmail(row.email as string | null, bad);
     checkPhone(row.phone as string | null, bad);
+    checkRequired(row.service, 'service', bad);
     return { row, bad };
   },
 };
@@ -226,6 +236,11 @@ const FORMS: Record<string, FormDef> = {
       const bad: string[] = [];
       checkName(row.full_name as string | null, 'fullName', bad);
       checkEmail(row.email as string | null, bad);
+      checkRequired(row.company, 'company', bad);
+      checkRequired(row.website, 'website', bad);
+      checkRequired(row.partner_type, 'partnerType', bad);
+      checkRequired(row.consent, 'consent', bad);
+      if (hasDeal) checkRequired(row.client_company, 'clientCompany', bad);
       return { row, bad };
     },
   },
@@ -251,6 +266,8 @@ const FORMS: Record<string, FormDef> = {
       checkName(row.full_name as string | null, 'full_name', bad);
       checkEmail(row.email as string | null, bad);
       checkPhone(row.phone as string | null, bad);
+      checkRequired(row.company, 'company', bad);
+      checkRequired(row.need, 'need', bad);
       return { row, bad };
     },
   },

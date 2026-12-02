@@ -39,6 +39,10 @@ refined system; the rest uses the original. This is intentional and stable.
 ## Next actions (prioritized)
 
 ### P0 — In flight (this session, unpushed)
+- [ ] **Validation fix go-live (2026-12-02):** redeploy the function
+      (`cd neon; neon functions deploy leads --src functions/leads.ts`) and push the
+      6 form files + `partners/index.html` (`?v=3`). Either order works: an old page
+      with a new function just shows its error on junk input.
 - [ ] **All-forms go-live, in this order:** (1) run `neon/migrations/002_create_form_tables.sql`
       in the SQL Editor; (2) `neon functions deploy leads --src functions/leads.ts`
       (env vars carry over); (3) check GET on the function lists 8 paths; (4) push;

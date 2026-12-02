@@ -18,6 +18,55 @@ project's memory: each entry should let a future session reconstruct *what* chan
 
 ---
 
+## 2026-12-02 — Form validation fixed on every form (browser + server)
+**Commit(s):** this change (unpushed) · **Scope:** `_shared/components/consult-section.html`, `services/claude-consultation.html`, `hfhhgh_webinar.html`, `masterclass/index.html`, `sales-playbook/index.html`, `partners/partner-programme.js` (+ `partners/index.html` → `?v=3`), `neon/functions/leads.ts`
+
+**What:** The user reported forms being submitted with blank/bad fields. A test
+of each live page (blank, spaces-only, one bad field at a time, real button
+click) found:
+- Claude consultation had **no JS validation**: only native `required`, so
+  `"   "` names, `a@b`, and `----------` / `abcdefghij` phones went through.
+- Every form accepted digits-only names (`12345`); masterclass accepted 1-letter names.
+- Playbook accepted `----------` as a phone (it counted characters, not digits).
+- Webinar demanded exactly 10 digits for every country (it rejected real
+  non-Indian numbers), and its `finally` re-enabled the button after a
+  successful save (double registrations).
+- Masterclass had no double-submit guard.
+
+**Fix:** One rule set everywhere:
+- **Name:** at least 2 letters, any language (`\p{L}`).
+- **Email:** `x@domain.tld`.
+- **Phone:** only `0-9 + - ( ) .` and spaces, with 7–15 real digits. Masterclass:
+  Indian mobile `[6-9]` + 9 digits. Webinar: the same for +91, 6–14 digits otherwise.
+  Claude consultation: +1 needs 10 digits.
+- **Required fields** must contain more than whitespace.
+
+Every form shows inline errors for all bad fields, focuses the first one, and
+ignores double clicks while sending. The consult button is no longer disabled
+until valid; it's always clickable and shows what's missing, because a disabled
+button gave no feedback and could stay stuck after browser autofill. The Claude
+consultation form got `novalidate`, inline error styling and an inline failure
+message instead of `alert()`.
+
+**Server:** `leads.ts` now enforces the same rules as the final guard, plus the
+required fields per form (consult `service`; partner `company`, `website`,
+`partnerType`, `consent`, and `clientCompany` when registering a deal; Claude
+`company`, `need`). Blank or junk submissions get a 400, even if a page's
+JavaScript is bypassed.
+
+**Why the blanks happened before:** Neon only ever received valid rows. The blank
+submissions the user saw came via Make, from the Claude page (no validation) and
+the old duplicate homepage handler in `assets/js/index.js` (no validation; removed 2026-12-01).
+
+**Tested:** server rules against PGlite (junk → 400 with field list; valid incl.
+accented/Hindi names → 201). Every page in jsdom: one bad field at a time → all
+blocked; blank click → messages shown + first field focused; valid → saved and
+redirected as before.
+
+**Follow-ups:** redeploy the function + push (ROADMAP P0).
+
+---
+
 ## 2026-12-01 — All website forms → Neon (one table per form)
 **Commit(s):** this change (unpushed) · **Scope:** `neon/functions/leads.ts`, `neon/migrations/002_create_form_tables.sql`, `neon/README.md`, `partners/partner-programme.js`, `partners/index.html`, `services/claude-consultation.html`, `hfhhgh_webinar.html`, `masterclass/index.html`, `sales-playbook/index.html`, `jdjdfjdhf_ccaf/index.html`, `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`
 
