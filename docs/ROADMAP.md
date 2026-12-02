@@ -1,6 +1,6 @@
 # Roadmap — GrowwStacks Landing Pages
 
-_Last updated: 2026-12-01_
+_Last updated: 2026-12-02_
 
 Current state of the site and the prioritized list of what's next. Update this every
 session: move finished items into [`DEVELOPMENT_LOG.md`](DEVELOPMENT_LOG.md) and
@@ -11,6 +11,7 @@ re-rank what remains.
 ## Current state (snapshot)
 
 - **Partner Network (D-022)** — placeholders filled from Manish's answers. PR is ready for review. Not merged by the agent.
+- **POCs index** — ✅ "POCs" nav tab → `/growwstacks-poc/`, a list that builds itself from the folder via the public GitHub API (repo must stay public). Unpushed.
 - **Homepage hero** — ✅ on the refined Claude design (`.gs-hero-ds`, scoped). Live.
 - **Credentials strip** (`partners.html`) — ✅ on the refined design (`.gs-creds-ds`). Live.
 - **CTA copy** — ✅ "Book a Free Automation Audit" across the hero consult fold and

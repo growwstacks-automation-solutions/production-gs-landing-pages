@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>POCs | GrowwStacks</title>
+  <meta name="description" content="Working prototypes and proofs of concept built by GrowwStacks.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" href="https://ik.imagekit.io/r2zdlyze2o/GS-Website/GS-favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+  <link rel="stylesheet" href="../_shared/global.css">
+  <style>
+    /* Scoped "Claude design" block — tokens defined locally, no global.css dependency. */
+    .gs-pocs{
+      --ink:#0e1512; --ink-2:#3b4541; --muted:#6b7570; --line:#e3e8e5;
+      --green:#1a6e30; --green-50:#f0faf3; --bg:#f7f9f8;
+      --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+      background:var(--bg); min-height:calc(100vh - var(--nav-h,72px));
+      padding:56px 24px 96px; color:var(--ink);
+    }
+    .gs-pocs *{box-sizing:border-box}
+    .gs-pocs .wrap{max-width:1180px; margin:0 auto}
+    .gs-pocs .eyebrow{font-family:var(--mono); font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--green)}
+    .gs-pocs h1{font-family:'Bricolage Grotesque',serif; font-size:clamp(32px,4.4vw,48px); line-height:1.08; margin:12px 0 12px; letter-spacing:-.02em}
+    .gs-pocs .lede{max-width:62ch; font-size:17px; line-height:1.6; color:var(--ink-2); margin:0}
+    .gs-pocs .bar{display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px; margin:36px 0 20px}
+    .gs-pocs .search{flex:1 1 280px; max-width:420px; position:relative}
+    .gs-pocs .search input{width:100%; height:44px; padding:0 14px 0 40px; border:1px solid var(--line); border-radius:10px; background:#fff; font:inherit; font-size:15px; color:var(--ink)}
+    .gs-pocs .search input:focus{outline:2px solid var(--green); outline-offset:1px; border-color:transparent}
+    .gs-pocs .search svg{position:absolute; left:13px; top:50%; transform:translateY(-50%); width:17px; height:17px; stroke:var(--muted); fill:none; stroke-width:2}
+    .gs-pocs .count{font-family:var(--mono); font-size:13px; color:var(--muted)}
+    .gs-pocs .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; list-style:none; margin:0; padding:0}
+    .gs-pocs .card{display:flex; flex-direction:column; height:100%; background:#fff; border:1px solid var(--line); border-radius:14px; padding:22px; color:inherit; text-decoration:none; transition:border-color .2s, box-shadow .2s, transform .2s}
+    .gs-pocs .card:hover,.gs-pocs .card:focus-visible{border-color:var(--green); box-shadow:0 8px 28px rgba(14,21,18,.08); transform:translateY(-2px); outline:none}
+    .gs-pocs .card .tag{align-self:flex-start; font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--green); background:var(--green-50); padding:4px 8px; border-radius:6px}
+    .gs-pocs .card h2{font-family:'Plus Jakarta Sans',sans-serif; font-size:18px; font-weight:700; line-height:1.35; margin:14px 0 6px; color:var(--ink)}
+    .gs-pocs .card .slug{font-family:var(--mono); font-size:12px; color:var(--muted); word-break:break-all}
+    .gs-pocs .card .open{margin-top:auto; padding-top:18px; font-weight:600; font-size:14px; color:var(--green)}
+    .gs-pocs .state{background:#fff; border:1px dashed var(--line); border-radius:14px; padding:40px 24px; text-align:center; color:var(--ink-2)}
+    .gs-pocs .state a{color:var(--green); font-weight:600}
+    .gs-pocs .skel{height:168px; border-radius:14px; background:linear-gradient(90deg,#eef2f0 25%,#f6f8f7 50%,#eef2f0 75%); background-size:200% 100%; animation:gsPocShimmer 1.2s infinite}
+    @keyframes gsPocShimmer{to{background-position:-200% 0}}
+    @media (prefers-reduced-motion:reduce){.gs-pocs .skel{animation:none}.gs-pocs .card{transition:none}}
+  </style>
+</head>
+<body>
+  <div id="gs-navbar"></div>
+
+  <main class="gs-pocs" id="main-content">
+    <div class="wrap">
+      <div class="eyebrow">Proofs of concept</div>
+      <h1>POCs</h1>
+      <p class="lede">Working prototypes we've built for clients and prospects. Open one to try it in your browser.</p>
+
+      <div class="bar">
+        <label class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="pocSearch" type="search" placeholder="Search POCs" aria-label="Search POCs" autocomplete="off">
+        </label>
+        <span class="count" id="pocCount" aria-live="polite"></span>
+      </div>
+
+      <ul class="grid" id="pocGrid" aria-busy="true">
+        <li class="skel"></li><li class="skel"></li><li class="skel"></li>
+      </ul>
+    </div>
+  </main>
+
+  <div id="gs-footer"></div>
+
+  <script>
+  /*
+   * The POC list is built at page load from the folders inside /growwstacks-poc/.
+   * The site is static (no directory listing), so the folder names come from the
+   * public GitHub repo's contents API; each card's title is then read from that
+   * POC's own <title> on this site. New POC folders appear automatically once
+   * they are pushed to main. No manifest to maintain.
+   */
+  (function () {
+    'use strict';
+    var REPO = 'growwstacks-automation-solutions/production-gs-landing-pages';
+    var DIR = 'growwstacks-poc';
+    var API = 'https://api.github.com/repos/' + REPO + '/contents/' + DIR + '?ref=main';
+    var GH_FOLDER = 'https://github.com/' + REPO + '/tree/main/' + DIR;
+    var CACHE_KEY = 'gs-poc-list-v1';
+    var CACHE_MS = 5 * 60 * 1000; // GitHub allows 60 unauthenticated calls/hour per IP
+
+    var grid = document.getElementById('pocGrid');
+    var count = document.getElementById('pocCount');
+    var search = document.getElementById('pocSearch');
+    var items = [];
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function prettify(slug) {
+      return slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+    }
+    function decode(html) {
+      var t = document.createElement('textarea');
+      t.innerHTML = html;
+      return t.value;
+    }
+
+    function loadList() {
+      try {
+        var hit = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+        if (hit && Date.now() - hit.at < CACHE_MS) return Promise.resolve(hit.slugs);
+      } catch (e) {}
+      return fetch(API, { headers: { Accept: 'application/vnd.github+json' } })
+        .then(function (r) {
+          if (!r.ok) throw new Error('GitHub API ' + r.status);
+          return r.json();
+        })
+        .then(function (entries) {
+          var slugs = entries
+            .filter(function (e) { return e.type === 'dir' && e.name.charAt(0) !== '.' && e.name.charAt(0) !== '_'; })
+            .map(function (e) { return e.name; })
+            .sort(function (a, b) { return a.localeCompare(b); });
+          try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), slugs: slugs })); } catch (e) {}
+          return slugs;
+        });
+    }
+
+    // Read only as much of the POC page as needed to find its <title>
+    // (POC pages can be large: inlined fonts, data, etc.).
+    function fetchTitle(slug) {
+      return fetch('./' + encodeURIComponent(slug) + '/').then(function (r) {
+        if (!r.ok || !r.body) return null;
+        var reader = r.body.getReader();
+        var decoder = new TextDecoder();
+        var buf = '';
+        function pump() {
+          return reader.read().then(function (res) {
+            if (res.value) buf += decoder.decode(res.value, { stream: true });
+            var m = buf.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+            if (m || res.done || buf.length > 400000) {
+              reader.cancel().catch(function () {});
+              return m ? decode(m[1]).replace(/\s+/g, ' ').trim() : null;
+            }
+            return pump();
+          });
+        }
+        return pump();
+      }).catch(function () { return null; });
+    }
+
+    function render() {
+      var q = search.value.trim().toLowerCase();
+      var shown = items.filter(function (it) {
+        return !q || it.title.toLowerCase().indexOf(q) !== -1 || it.slug.toLowerCase().indexOf(q) !== -1;
+      });
+      count.textContent = items.length
+        ? (q ? shown.length + ' of ' + items.length : items.length) + (items.length === 1 ? ' POC' : ' POCs')
+        : '';
+      if (!items.length) {
+        grid.innerHTML = '<li class="state">No POCs yet.</li>';
+        return;
+      }
+      if (!shown.length) {
+        grid.innerHTML = '<li class="state">No POCs match “' + esc(search.value.trim()) + '”.</li>';
+        return;
+      }
+      grid.innerHTML = shown.map(function (it) {
+        return '<li><a class="card" href="./' + encodeURIComponent(it.slug) + '/" target="_blank" rel="noopener">' +
+          '<span class="tag">POC</span>' +
+          '<h2>' + esc(it.title) + '</h2>' +
+          '<span class="slug">/' + DIR + '/' + esc(it.slug) + '/</span>' +
+          '<span class="open">Open prototype →</span>' +
+        '</a></li>';
+      }).join('');
+    }
+
+    function fail() {
+      grid.removeAttribute('aria-busy');
+      count.textContent = '';
+      grid.innerHTML = '<li class="state">We couldn’t load the POC list just now. Refresh in a minute, or ' +
+        '<a href="' + GH_FOLDER + '" target="_blank" rel="noopener">browse the folder on GitHub</a>.</li>';
+    }
+
+    loadList().then(function (slugs) {
+      items = slugs.map(function (s) { return { slug: s, title: prettify(s) }; });
+      grid.removeAttribute('aria-busy');
+      render();
+
+      // Upgrade each card to the POC's real page title, 4 at a time.
+      var i = 0;
+      function next() {
+        if (i >= items.length) return Promise.resolve();
+        var it = items[i++];
+        return fetchTitle(it.slug).then(function (t) {
+          if (t) { it.title = t; render(); }
+          return next();
+        });
+      }
+      for (var k = 0; k < 4; k++) next();
+    }).catch(fail);
+
+    search.addEventListener('input', render);
+  })();
+  </script>
+  <script src="../_shared/site-config.js"></script>
+  <script src="../_shared/page-builder.js"></script>
+</body>
+</html>
