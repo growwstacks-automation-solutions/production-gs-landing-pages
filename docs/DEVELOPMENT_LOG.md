@@ -18,6 +18,51 @@ project's memory: each entry should let a future session reconstruct *what* chan
 
 ---
 
+## 2026-12-02 — Teams notification for every saved form submission
+**Commit(s):** this change (unpushed) · **Scope:** `neon/functions/notify.ts` (new), `neon/functions/leads.ts`, `neon/.env.example` (new), `neon/scripts/deploy.mjs` (new), `neon/scripts/teams-test.mjs` (new), `neon/package.json`, `neon/tsconfig.json`, `neon/.gitignore`, `neon/README.md`
+
+**What:** After a row is saved, the `leads` function posts an Adaptive Card
+to a Teams channel. There is one card layout per table (title, key fields, the
+visitor's message, campaign, "Open form page" button, IST time, table + row id).
+Settings now live in `neon/.env` (template `neon/.env.example`). `npm run deploy`
+deploys the function with them; `npm run teams:test` sends sample cards.
+
+**Why:** The user wants a Teams alert whenever any form is stored in Neon, with
+the credentials in a `.env` file they fill in.
+
+**Decisions:**
+- **Workflows webhook URL** (`TEAMS_WEBHOOK_URL`) is the credential. Microsoft
+  retired Office 365 "Incoming Webhook" connectors, and Graph app-only
+  (client ID + secret) can't post channel messages. Payload = `type: message`
+  + one `application/vnd.microsoft.card.adaptive` attachment (v1.4).
+- Sent only after a successful INSERT: no card for honeypot hits, validation
+  errors or rate limits. The function waits at most 4 s; failures are logged
+  (`[leads] teams notify failed`) and never fail the request or lose the lead.
+- UTM visits are off by default (`TEAMS_NOTIFY_UTM_VISITS=false`) since they fire
+  on every ad click.
+- Visitor text is cleaned (square brackets stripped so no disguised Markdown links,
+  length-capped).
+- `deploy.mjs` passes only whitelisted keys and skips blanks (keeps the deployed
+  value). It runs the global Neon CLI's `cli.js` through Node directly, not a
+  `.cmd`/`.ps1` shim, so `&` / `%` in the webhook URL aren't mangled by cmd.exe.
+  It deliberately does **not** use `neon.ts` / `neon deploy`, which applies a
+  whole branch policy and could change settings on the shared
+  `grok-bot-team-infra` project.
+- `notify.ts` uses only erasable TypeScript, so Node runs it directly for the
+  test script (`allowImportingTsExtensions` in tsconfig; Node ≥ 22.18).
+
+**Tested:** fake Teams server + function bundle on PGlite: 6 forms → 6 cards with
+the correct envelope, UTM visit → none, honeypot/invalid → none, Teams 500 → lead
+still 201, Teams hanging → 201 after the 4 s cap. `teams:test` (all forms / one /
+unknown), `deploy --dry` (masking, ignores DATABASE_URL, missing .env, missing
+secret, non-https URL). A Workflows-style URL with `&`/`%` passes through
+spawn byte-for-byte. Not tested against a real Teams channel (needs the user's URL).
+
+**Follow-ups:** user creates the Workflows webhook, fills `neon/.env`, runs
+`npm run teams:test`, then `npm run deploy` → ROADMAP P0.
+
+---
+
 ## 2026-12-02 — Form validation fixed on every form (browser + server)
 **Commit(s):** this change (unpushed) · **Scope:** `_shared/components/consult-section.html`, `services/claude-consultation.html`, `hfhhgh_webinar.html`, `masterclass/index.html`, `sales-playbook/index.html`, `partners/partner-programme.js` (+ `partners/index.html` → `?v=3`), `neon/functions/leads.ts`
 

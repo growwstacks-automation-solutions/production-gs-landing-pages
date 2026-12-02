@@ -211,6 +211,10 @@ and each form has its own Postgres table. Nothing goes to Make any more.
   and spaces, with 7–15 digits (masterclass: Indian mobile; webinar: Indian mobile
   for +91). Required fields must contain more than whitespace. Forms show inline
   errors, focus the first bad field, and ignore double clicks while sending.
+- **Teams alerts:** after each saved row, the function posts a card to a Teams
+  channel (`neon/functions/notify.ts`, `TEAMS_WEBHOOK_URL`). Function settings
+  and secrets live in git-ignored `neon/.env` (template `neon/.env.example`) and
+  are deployed with `npm run deploy` from `neon/`.
 - **Failure handling:** each form shows its own error and lets the visitor retry.
   Forms that wait for the save retry once on a network error (cold start). The
   playbook and UTM tracker fire-and-forget with `keepalive` + `text/plain` (no

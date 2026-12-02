@@ -38,6 +38,10 @@ token and honeypot), so a new form field is never lost.
 | `migrations/001_create_consultation_leads.sql` | `consultation_leads` + the shared `set_updated_at()` trigger function. |
 | `migrations/002_create_form_tables.sql` | The other six tables, their indexes and triggers. Needs 001. |
 | `functions/leads.ts` | The function. `DATABASE_URL` is injected by Neon. |
+| `functions/notify.ts` | Teams card for each form + the sender. |
+| `.env.example` | Every setting/secret the function uses. Copy to `.env` (git-ignored). |
+| `scripts/deploy.mjs` | `npm run deploy`: deploys with the values from `.env`. |
+| `scripts/teams-test.mjs` | `npm run teams:test`: sends sample cards to Teams. |
 | `package.json` | `pg` + `@neon/functions` (bundled by the Neon CLI at deploy). |
 
 **Function URL:** `https://br-quiet-hat-a1jjxeyn-leads.compute.c-1.ap-southeast-1.aws.neon.tech/`
@@ -49,8 +53,9 @@ the repo for `br-quiet-hat-a1jjxeyn` and replace it everywhere.
 ## Adding a new form
 
 1. Add a table in a new `migrations/00N_….sql` (copy one from 002).
-2. Add an entry to `FORMS` in `functions/leads.ts` (path, table, protection, `build()`).
-3. Run the migration, then redeploy the function: `neon functions deploy leads --src functions/leads.ts`.
+2. Add an entry to `FORMS` in `functions/leads.ts` (path, table, protection, `build()`),
+   and a card for the table in `CARDS` in `functions/notify.ts` (no entry = no Teams card).
+3. Run the migration, then redeploy the function: `npm run deploy`.
 4. In the page, POST JSON to `<function URL>/<path>`. Add the hidden `hp_website`
    field (copy it from any form) unless the form uses Turnstile.
 
@@ -100,25 +105,61 @@ Cloudflare dashboard → **Turnstile** → the widget whose site key is
 `0x4AAAAAADAAC9DrudJi3uS7` → **Settings** → copy the **Secret key**. It's the
 same secret the old Google Apps Script verifier uses.
 
-### 5. Deploy
+### 5. Create the Teams webhook (for notifications)
 
-PowerShell (one command; backticks continue the line):
+Every saved submission is posted to a Teams channel as a card. Teams uses a
+**Workflows** webhook for this (Microsoft retired the old "Incoming Webhook"
+connectors). The webhook URL is the only credential needed.
+
+1. In Teams, open the channel → **⋯** (More options) → **Workflows**.
+2. Pick the template **"Post to a channel when a webhook request is received"**
+   (it may be listed as "Send webhook alerts to a channel").
+3. Name it e.g. `Website leads`, confirm the team and channel, **Add workflow**.
+4. Copy the URL it shows. That's your `TEAMS_WEBHOOK_URL`.
+
+Cards are posted by the "Workflows" bot. If you remove that workflow in Teams,
+the URL stops working.
+
+### 6. Fill in `neon/.env`
 
 ```powershell
-neon functions deploy leads --src functions/leads.ts `
-  --env TURNSTILE_SECRET_KEY=<secret from step 4> `
-  --env ALLOWED_ORIGINS="https://growwstacks.com,https://www.growwstacks.com"
+cd neon
+Copy-Item .env.example .env
+notepad .env
 ```
 
-- `TURNSTILE_SECRET_KEY`: without it the function accepts submissions with no
-  captcha check (it logs a warning). Always set it in production.
-- `ALLOWED_ORIGINS`: add your Cloudflare Pages preview domain if you test
-  there, e.g. `https://*.<your-pages-project>.pages.dev`.
+| Variable | Required | What |
+|---|---|---|
+| `TURNSTILE_SECRET_KEY` | yes | Turnstile **secret** key from step 4 (not the site key). |
+| `ALLOWED_ORIGINS` | yes | Sites allowed to call the function. Add a preview domain if you test there, e.g. `https://*.<project>.pages.dev`. |
+| `TEAMS_WEBHOOK_URL` | for Teams | URL from step 5, **inside double quotes**. Blank = no notifications. |
+| `TEAMS_NOTIFY_UTM_VISITS` | no | `true` to also post CCAF UTM visits (fires on every ad click). Default `false`. |
+| `TEAMS_TIMEZONE` | no | Time zone shown on cards. Default `Asia/Kolkata`. |
 
-Environment variables persist across deploys. To change one, redeploy with just
-that flag. To remove one, pass it empty, e.g. `--env ALLOWED_ORIGINS=`.
+`neon/.env` is git-ignored. Don't commit it or paste the webhook URL anywhere
+public: anyone with it can post to your channel. `DATABASE_URL` is not needed;
+Neon injects it.
 
-### 6. Get the URL and smoke-test it
+### 7. Test Teams, then deploy
+
+```powershell
+npm run teams:test             # sends one sample card per form to the channel (nothing saved)
+npm run teams:test -- webinar  # just one form
+npm run deploy:dry             # shows what will be deployed (secrets masked)
+npm run deploy                 # deploys "leads" with the values from .env
+```
+
+`npm run deploy` sends only the variables above, skips blank ones (the deployed
+value is kept) and waits until the deploy is live. Variables persist across
+deploys. To **delete** one from the function, run it once by hand with an empty
+value, e.g. `neon functions deploy leads --src functions/leads.ts --env TEAMS_WEBHOOK_URL=`.
+
+**How notifications behave:** a card is sent only after the row is saved (no
+card for spam-trap hits, invalid input or rate-limited requests). If Teams is
+slow or down, the function waits at most 4 seconds, logs `[leads] teams notify
+failed`, and still saves the lead and answers the visitor normally.
+
+### 8. Get the URL and smoke-test it
 
 ```powershell
 neon functions get leads       # copy the URL (invocation_url)
@@ -128,7 +169,7 @@ curl.exe -X POST https://<invocation_url> -H "content-type: application/json" `
 # → 403 {"ok":false,"error":"captcha"}   (correct: no token)
 ```
 
-### 7. Switch the website over
+### 9. Switch the website over
 
 In `_shared/site-config.js` set:
 
@@ -145,9 +186,8 @@ push to `main`.
 **Rollback:** `git revert` the commit that switched the form to Neon. That
 restores the old Apps Script captcha check plus Make webhook.
 
-**Notifications:** Make used to receive every lead. If it also emailed you or
-updated a CRM, that stops now. To get alerts, poll the table, or add a step in
-`leads.ts` after the INSERT (e.g. send an email via Resend or post to Slack).
+**Notifications:** Teams cards (step 5–7) replace the alerts Make used to send.
+Card layouts live in `functions/notify.ts` (`CARDS`, one entry per table).
 
 ---
 
@@ -199,6 +239,6 @@ insert failures and forward failures with a `[leads]` prefix.
 
 ## Changing the function
 
-Edit `functions/leads.ts`, run `npm run typecheck`, then redeploy with
-`neon functions deploy leads --src functions/leads.ts`. The env vars carry
-over. After a redeploy the old version can answer requests for about a minute.
+Edit `functions/leads.ts` (or `notify.ts` for the Teams cards), run
+`npm run typecheck`, then `npm run deploy`. After a redeploy the old version can
+answer requests for about a minute.

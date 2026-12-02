@@ -28,9 +28,17 @@
  *                         When set, the Turnstile-protected forms must carry a valid token.
  *   ALLOWED_ORIGINS       Comma list. Default: https://growwstacks.com,https://www.growwstacks.com
  *                         Supports a leading wildcard, e.g. https://*.pages.dev
+ *   TEAMS_WEBHOOK_URL     Optional. Teams Workflows webhook: every saved submission is
+ *                         posted to that channel as a card (see notify.ts).
+ *   TEAMS_NOTIFY_UTM_VISITS  'true' to also post UTM visits (off by default: they fire
+ *                         on every ad click, not on a form submit).
+ *   TEAMS_TIMEZONE        Time zone shown on cards. Default Asia/Kolkata.
+ *
+ * All of these live in neon/.env (see .env.example); `npm run deploy` sends them.
  */
 import { attachDatabasePool } from '@neon/functions';
 import { Pool } from 'pg';
+import { buildTeamsPayload, postToTeams } from './notify.ts';
 
 // ── Setup (runs once per isolate) ────────────────────────────────────────────
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
@@ -47,8 +55,28 @@ const MAX_BODY_BYTES = 32 * 1024;
 /** Hidden field on the no-captcha forms. Humans never see it; bots fill it. */
 const HONEYPOT_FIELD = 'hp_website';
 
+const TEAMS_WEBHOOK_URL = process.env.TEAMS_WEBHOOK_URL ?? '';
+const TEAMS_NOTIFY_UTM_VISITS = (process.env.TEAMS_NOTIFY_UTM_VISITS ?? '').toLowerCase() === 'true';
+const TEAMS_TIMEZONE = process.env.TEAMS_TIMEZONE || 'Asia/Kolkata';
+
 if (!TURNSTILE_SECRET) {
   console.warn('[leads] TURNSTILE_SECRET_KEY is not set: submissions are NOT captcha-verified.');
+}
+if (!TEAMS_WEBHOOK_URL) {
+  console.warn('[leads] TEAMS_WEBHOOK_URL is not set: no Teams notifications.');
+}
+
+/**
+ * Post a saved submission to Teams. Called after the INSERT succeeded; a Teams
+ * failure is only logged. It never fails the request, and the lead is already saved.
+ */
+async function notifyTeams(table: string, row: Row, id: string): Promise<void> {
+  if (!TEAMS_WEBHOOK_URL) return;
+  if (table === 'utm_visits' && !TEAMS_NOTIFY_UTM_VISITS) return;
+  const payload = buildTeamsPayload({ table, row, id, timeZone: TEAMS_TIMEZONE });
+  if (!payload) return;
+  const res = await postToTeams(TEAMS_WEBHOOK_URL, payload, 4000);
+  if (!res.ok) console.error('[leads] teams notify failed', table, id, res.status, res.error);
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -469,6 +497,7 @@ const handler = {
 
     // ── Insert (column names come from FORMS, values are parameters) ──
     const cols = Object.keys(full);
+    let id: string;
     try {
       const { rows } = await pool.query<{ id: string }>(
         `INSERT INTO public.${def.table} (${cols.join(', ')})
@@ -476,11 +505,20 @@ const handler = {
          RETURNING id`,
         cols.map((c) => full[c]),
       );
-      return json({ ok: true, id: rows[0].id }, 201, origin);
+      id = rows[0].id;
     } catch (err) {
       console.error('[leads] insert failed', def.table, err);
       return json({ ok: false, error: 'server' }, 500, origin);
     }
+
+    // ── Teams (only for rows that were actually saved; max ~4 s, never fails the request) ──
+    try {
+      await notifyTeams(def.table, row, id);
+    } catch (err) {
+      console.error('[leads] teams notify error', def.table, id, err);
+    }
+
+    return json({ ok: true, id }, 201, origin);
   },
 };
 

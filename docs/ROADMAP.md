@@ -39,6 +39,11 @@ refined system; the rest uses the original. This is intentional and stable.
 ## Next actions (prioritized)
 
 ### P0 — In flight (this session, unpushed)
+- [ ] **Teams notifications go-live (2026-12-02):** create the Teams Workflows
+      webhook (neon/README step 5) → `cd neon; Copy-Item .env.example .env`, fill
+      in `TURNSTILE_SECRET_KEY`, `TEAMS_WEBHOOK_URL` → `npm run teams:test` →
+      `npm run deploy`. Function-only change: no website push needed (the
+      `neon/` files can be committed any time; `.env` stays local).
 - [ ] **Validation fix go-live (2026-12-02):** redeploy the function
       (`cd neon; neon functions deploy leads --src functions/leads.ts`) and push the
       6 form files + `partners/index.html` (`?v=3`). Either order works: an old page

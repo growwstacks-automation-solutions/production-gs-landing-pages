@@ -1,11 +1,16 @@
 {
   "name": "growwstacks-neon-leads",
   "private": true,
-  "description": "Neon Function that stores website consultation leads in Postgres. Not part of the static site.",
+  "description": "Neon Function that stores every website form in Postgres and notifies Teams. Not part of the static site.",
   "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "deploy": "neon functions deploy leads --src functions/leads.ts"
+    "deploy": "node scripts/deploy.mjs",
+    "deploy:dry": "node scripts/deploy.mjs --dry",
+    "teams:test": "node scripts/teams-test.mjs"
   },
   "dependencies": {
     "@neon/functions": "^0.11.0",
