@@ -18,8 +18,30 @@ project's memory: each entry should let a future session reconstruct *what* chan
 
 ---
 
+## 2026-12-07 — Salesforce shown as text-only in the integrations ticker
+**Commit(s):** c654000c · **Scope:** `_shared/components/ticker.html`
+
+**What:** Removed the Salesforce logo `<img>` from both Salesforce items in ticker
+row 1 (original + seamless-loop duplicate). The plain "Salesforce" label stays, in
+the same `.ticker-item` pill.
+
+**Why:** Keep Salesforce branding off the site while Salesforce verifies the
+GrowwStacks trade name.
+
+**Decisions:** Kept as text, not removed, because the text label fits the pill.
+`images-helper.js` assigns ticker images by position from `SITE.tickerRow1` and
+skips items without an `<img>`, so the other logos stay aligned. `SITE.tickerRow1`
+and `SITE.logos.salesforce` were left as they are.
+
+**Left untouched (on purpose):** The Salesforce logo on `services/apps/salesforce.html`
+(an integration page, not a partnership claim; confirmed by the user). Salesforce
+entries in `service-app-cart.js` (plain-text filter keys, no logo). Salesforce
+screenshots on workflow and blog pages. No "Salesforce Partner" wording anywhere.
+
+---
+
 ## 2026-12-07 — Legal entity name + office addresses made consistent
-**Commit(s):** this change (unpushed) · **Scope:** `_shared/site-config.js`, `_shared/components/footer.html`, `_shared/components/schema-org.html`, `assets/js/schema.js`, `index.html`, `about/index.html`, `partners/index.html`, `privacy-policy.html`, `terms-of-service.html`, `llms.txt`
+**Commit(s):** c06d589e · **Scope:** `_shared/site-config.js`, `_shared/components/footer.html`, `_shared/components/schema-org.html`, `assets/js/schema.js`, `index.html`, `about/index.html`, `partners/index.html`, `privacy-policy.html`, `terms-of-service.html`, `llms.txt`
 
 **What:** Every spelling of the company name is now exactly "M TEC Software and
 Business Automations Private Limited" (uppercase only where the text was already
