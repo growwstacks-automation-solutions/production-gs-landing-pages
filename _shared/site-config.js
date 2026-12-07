@@ -17,7 +17,7 @@ const SITE = {
   // ─── Brand ────────────────────────────────
   name:       'GrowwStacks',
   tagline:    'AI Agents, Voice AI & Business Automation Agency',
-  legalName:  'M TEC Software & Business Automation Pvt. Ltd.',
+  legalName:  'M TEC Software and Business Automations Private Limited',
 
   // ─── URLs ─────────────────────────────────
   domain: 'https://growwstacks.com',

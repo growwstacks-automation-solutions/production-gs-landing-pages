@@ -63,7 +63,7 @@ const organizationSchema = {
   "@context": "https://schema.org",
   "@type": "Organization",
   "name": "GrowwStacks",
-  "legalName": "M TEC Software and Business Automation Private Limited",
+  "legalName": "M TEC Software and Business Automations Private Limited",
   "description": "AI Agents, Voice AI, and Business Automation Agency. Make.com Platinum Partner.",
   "url": "https://www.growwstacks.com",
   "logo": "https://ik.imagekit.io/r2zdlyze2o/GS-Website/GS-favicon.png",
@@ -78,8 +78,10 @@ const organizationSchema = {
     },
     {
       "@type": "PostalAddress",
-      "addressLocality": "Mumbai",
+      "streetAddress": "Block No 148, House No 119, Prarthna CHS, In-Front of Church Vikram, Kalwa",
+      "addressLocality": "Thane",
       "addressRegion": "Maharashtra",
+      "postalCode": "400605",
       "addressCountry": "IN"
     }
   ],

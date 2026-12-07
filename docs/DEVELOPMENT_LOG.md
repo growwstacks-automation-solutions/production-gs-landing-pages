@@ -18,6 +18,41 @@ project's memory: each entry should let a future session reconstruct *what* chan
 
 ---
 
+## 2026-12-07 — Legal entity name + office addresses made consistent
+**Commit(s):** this change (unpushed) · **Scope:** `_shared/site-config.js`, `_shared/components/footer.html`, `_shared/components/schema-org.html`, `assets/js/schema.js`, `index.html`, `about/index.html`, `partners/index.html`, `privacy-policy.html`, `terms-of-service.html`, `llms.txt`
+
+**What:** Every spelling of the company name is now exactly "M TEC Software and
+Business Automations Private Limited" (uppercase only where the text was already
+uppercase). Footer: copyright reads "© {YEAR} GrowwStacks, a brand of <legal name>";
+the Contact column lists Mumbai (registered office), Indore (regional office), then
+Marlton, NJ. Both Organization schema blocks now use the Thane registered address in
+place of the city-only Mumbai entry. The homepage FAQ "Where is GrowwStacks located?"
+names Mumbai, the Indore regional office (full address) and Marlton. About page got a
+one-line legal-entity statement with the CIN. Partners page drops the "100+" headcount.
+Legal pages: "operating as" became "trading as" GrowwStacks.
+
+**Why:** Salesforce is verifying that GrowwStacks is the trade name of the company,
+so the legal name and addresses must match the registry everywhere.
+
+**Decisions:**
+- Registered office stays **Thane** (CIN U72200MH2022PTC394913 is a Maharashtra
+  registration). Indore is the **regional** office, never "registered".
+- "Mumbai" stays as the city-level label in the footer, FAQ, `llms.txt`, `webmcp.js`.
+  Schema uses the full Thane address.
+- Indore and the Thane street address are written directly into `footer.html` /
+  `schema-org.html`, not added as new `{{SITE.*}}` tokens. That would have needed a
+  `page-builder.js` token-map change; a browser holding a cached old copy would then
+  show raw `{{…}}` text.
+- Copyright keeps the `{{YEAR}}` token (renders 2026 now; rolls over on its own).
+
+**Left untouched (on purpose):** Thane address + CIN text on the legal pages, phone and
+email everywhere (legal pages use admin@ / +91-7498285310, site-config uses project@ /
++91-920-115-2256), the empty `contact/index.html` (Contact link stays `/#consultation`),
+no new Organization schema on other pages, existing Salesforce integration
+logos/mentions (ticker, app cart). No "Salesforce Partner" wording or logo added.
+
+---
+
 ## 2026-12-02 — "POCs" nav tab + self-updating POC index page
 **Commit(s):** this change (unpushed) · **Scope:** `_shared/components/navbar.html`, `growwstacks-poc/index.html` (new)
 

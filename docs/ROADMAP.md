@@ -160,6 +160,10 @@ refined system; the rest uses the original. This is intentional and stable.
 
 ## Done (recent — see DEVELOPMENT_LOG for detail)
 
+- 2026-12-07 — Legal entity name standardised to "M TEC Software and Business
+  Automations Private Limited" site-wide; footer shows Mumbai (registered) / Indore
+  (regional) / Marlton; Organization schema uses the Thane registered address (for
+  the Salesforce trade-name check). Unpushed.
 - 2026-09-24 — GHL chat greeting bubble ("Hi! I'm Maya…") hidden on mobile (<= 768px);
   chat button kept. Unpushed.
 - 2026-07-30 — New case study: Multi-Channel AI Telemedicine Agents (page + hub card
